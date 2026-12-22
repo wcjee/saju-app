@@ -1,8 +1,8 @@
-# 실제 브라우저 시험: 두 기기 합치기, 충돌, AI(가짜 응답), 비밀번호 변경, 삭제. 먼저 build.mjs를 돌리고 docs를 8080으로 띄움
+# 실제 브라우저 시험: 두 기기 합치기, 충돌, AI(가짜 응답), 비밀번호 변경, 삭제. 먼저 build.mjs를 돌리고 docs를 8090의 saju-app 폴더로 띄움
 import json,sys
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,'/tmp')
-CH='/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'; U='http://127.0.0.1:8080/'; PASS='시험용 합치기 암호 1'
+CH='/opt/pw-browsers/chromium-1243/chrome-linux64/chrome'; U='http://127.0.0.1:8090/saju-app/'; PASS='시험용 합치기 암호 1'
 def pin(g,n='135790'):
     for c in n: g.click(f'.keys [data-n="{c}"]')
 def start(g,n='135790'): g.goto(U); g.wait_for_selector('.keys'); pin(g,n); pin(g,n); g.wait_for_selector('.page')

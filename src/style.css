@@ -93,3 +93,4 @@ details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}det
 @media(max-width:350px){.tile{height:58px}.head h1{font-size:24px}}
 @media print{.foot,.tabs,.side,.btn,.ib{display:none!important}#app.in{display:block;height:auto}#app.in>.page{height:auto;overflow:visible}}
 .box b{white-space:nowrap}
+button,a,label,input{touch-action:manipulation}

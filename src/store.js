@@ -5,8 +5,10 @@ const b64 = u => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < 
 const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
 export const uid = () => [...rnd(8)].map(x => x.toString(16).padStart(2, '0')).join('');
-let dbp; const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open('saju', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const tx = async (m, f) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', m), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
+let dbp; const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open('saju', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { const d = r.result; d.onclose = () => { dbp = null; }; d.onversionchange = () => { d.close(); dbp = null; }; ok(d); }; r.onerror = () => { dbp = null; no(r.error); }; r.onblocked = () => { dbp = null; no(new Error('다른 창이 자료를 쓰고 있음')); }; });
+// 안드로이드가 쉬는 앱의 저장소 연결을 끊는 일이 있어, 끊겼으면 한 번 다시 연결함
+const begin = async m => { try { return (await db()).transaction('kv', m); } catch { dbp = null; return (await db()).transaction('kv', m); } };
+const tx = async (m, f) => { const t = await begin(m); return new Promise((ok, no) => { const q = f(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
 export const kvGet = k => tx('readonly', s => s.get(k)); export const kvSet = (k, v) => tx('readwrite', s => s.put(v, k)); export const kvDel = k => tx('readwrite', s => s.delete(k));
 async function derive(pass, salt) { const k = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 const seal = async (key, o) => { const iv = rnd(12); return { iv: b64(iv), data: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o)))) }; };

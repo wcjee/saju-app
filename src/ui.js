@@ -50,7 +50,7 @@ let flt = { q: '', rel: '전체' };
 function listRows() {
   const q = flt.q.trim().toLowerCase();
   const L = people().filter(p => (flt.rel === '전체' || p.rel === flt.rel) && (!q || [p.name, p.rel, p.memo].join(' ').toLowerCase().includes(q)));
-  if (!L.length) return `<div class="empty"><p>${people().length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${people().length ? '' : '<a class="btn" href="#/add">첫 인물 추가</a>'}</div>`;
+  if (!L.length) return `<div class="empty"><p>${people().length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${people().length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. 자료 메뉴에서 가져와야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>`}</div>`;
   return L.map(p => {
     const r = calc(p), x = r.list[chosen(p, r)]; if (!x) return '';
     const n = [p.date.cal === 'unknown' ? '달력 미확인' : p.date.leap === 'unknown' ? '윤달 미확인' : '', p.time.noTime ? '출생시각 모름' : '', r.list.length > 1 ? `결과 ${r.list.length}개` : '', x.chart.clock?.dst ? '서머타임 적용' : ''].filter(Boolean).join(' · ');
@@ -305,16 +305,21 @@ async function push() {
 
 // ---------- 잠금 ----------
 let pin = '', pin1 = null, lockMsg = '', isNew = false, working = false;
+const lockText = () => working ? '여는 중…' : lockMsg || (isNew ? (pin1 ? '한 번 더 누르세요' : '사용할 비밀번호 6자리를 정하세요') : '비밀번호 6자리를 누르세요');
+// 숫자판은 다시 그리지 않음. 빠르게 누를 때 단추가 바뀌면 누름이 사라짐
+function lockUpd() { if (!$('.lock .dots')) return lockView(); $('#lockt').textContent = lockText(); const d = $('.lock .dots'); d.setAttribute('aria-label', `${pin.length}자리 입력됨`); [...d.children].forEach((x, i) => x.classList.toggle('on', i < pin.length)); }
 function lockView() {
-  const t = isNew ? (pin1 ? '한 번 더 누르세요' : '사용할 비밀번호 6자리를 정하세요') : '비밀번호 6자리를 누르세요', c = (x, e) => `<div class="hj e${e}">${x}</div>`;
-  app.className = ''; app.innerHTML = `<main class="lock"><div class="art" aria-hidden="true"><div></div>${c('火', 1)}<div></div>${c('木', 0)}${c('土', 2)}${c('金', 3)}<div></div>${c('水', 4)}<div></div></div><div class="in"><div style="text-align:center"><h1 style="font-size:28px">사주풀이</h1><p class="s" id="lockt" role="status">${working ? '여는 중…' : lockMsg || t}</p></div><div class="dots" role="img" aria-label="${pin.length}자리 입력됨">${[0, 1, 2, 3, 4, 5].map(i => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join('')}</div><div class="keys">${'123456789'.split('').map(n => `<button data-act="key" data-n="${n}">${n}</button>`).join('')}<span></span><button data-act="key" data-n="0">0</button><button class="x" data-act="key" data-n="x" aria-label="지우기">${ic('del', 28)}</button></div>${isNew ? '<p class="xs" style="text-align:center">비밀번호를 잊으면 자료를 열 수 없음. 꼭 기억해 두어야 함</p>' : '<button class="xs" data-act="forgot" style="min-height:44px">비밀번호를 잊음</button>'}</div></main>`;
+  const c = (x, e) => `<div class="hj e${e}">${x}</div>`;
+  app.className = ''; app.innerHTML = `<main class="lock"><div class="art" aria-hidden="true"><div></div>${c('火', 1)}<div></div>${c('木', 0)}${c('土', 2)}${c('金', 3)}<div></div>${c('水', 4)}<div></div></div><div class="in"><div style="text-align:center"><h1 style="font-size:28px">사주풀이</h1><p class="s" id="lockt" role="status">${lockText()}</p></div><div class="dots" role="img" aria-label="${pin.length}자리 입력됨">${[0, 1, 2, 3, 4, 5].map(i => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join('')}</div><div class="keys">${'123456789'.split('').map(n => `<button data-act="key" data-n="${n}">${n}</button>`).join('')}<span></span><button data-act="key" data-n="0">0</button><button class="x" data-act="key" data-n="x" aria-label="지우기">${ic('del', 28)}</button></div>${isNew ? '<p class="xs" style="text-align:center">비밀번호를 잊으면 자료를 열 수 없음. 꼭 기억해 두어야 함</p>' : '<button class="xs" data-act="forgot" style="min-height:44px">비밀번호를 잊음</button>'}</div></main>`;
 }
 async function key(n) {
-  if (working) return; if (n === 'x') pin = pin.slice(0, -1); else if (pin.length < 6) pin += n; lockMsg = ''; lockView(); if (pin.length < 6) return;
+  if (working) return; if (n === 'x') pin = pin.slice(0, -1); else if (pin.length < 6) pin += n; lockMsg = ''; lockUpd(); if (pin.length < 6) return;
   const v = pin; pin = '';
-  if (isNew) { if (!pin1) { pin1 = v; return lockView(); } if (pin1 !== v) { pin1 = null; lockMsg = '두 번호가 다름. 처음부터 다시 누르세요'; return lockView(); } working = true; lockView(); await DB.create(v); pin1 = null; }
-  else { working = true; lockView(); const r = await DB.unlock(v); if (!r.ok) { working = false; lockMsg = r.wait ? `${r.wait}초 뒤에 다시 해야 함` : `비밀번호가 다름(${r.bad}번째)`; return lockView(); } }
+  try {
+  if (isNew) { if (!pin1) { pin1 = v; return lockUpd(); } if (pin1 !== v) { pin1 = null; lockMsg = '두 번호가 다름. 처음부터 다시 누르세요'; return lockUpd(); } working = true; lockUpd(); await DB.create(v); pin1 = null; }
+  else { working = true; lockUpd(); const r = await DB.unlock(v); if (!r.ok) { working = false; lockMsg = r.wait ? `${r.wait}초 뒤에 다시 해야 함` : `비밀번호가 다름(${r.bad}번째)`; return lockUpd(); } }
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render();
+  } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
 async function lock() { await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && Date.now() - hid > 180000) lock(); });
@@ -385,4 +390,4 @@ document.addEventListener('click', async e => {
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
-(async () => { isNew = !(await DB.exists()); lockView(); if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();
+(async () => { try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();
