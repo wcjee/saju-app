@@ -94,3 +94,4 @@ details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}det
 @media print{.foot,.tabs,.side,.btn,.ib{display:none!important}#app.in{display:block;height:auto}#app.in>.page{height:auto;overflow:visible}}
 .box b{white-space:nowrap}
 button,a,label,input{touch-action:manipulation}
+.f input.bad,.seg.bad{border-color:#B02A25;box-shadow:0 0 0 2px #B02A25}

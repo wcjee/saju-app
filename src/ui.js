@@ -3,6 +3,7 @@ import * as R from './rules.js';
 import * as T from './text.js';
 import * as DB from './store.js';
 import { refuse } from './banned.js';
+import { findPlaces } from './places.js';
 import YI from '../data/yi.json' with { type: 'json' };
 import PLACES from '../data/places.json' with { type: 'json' };
 
@@ -59,7 +60,7 @@ function listRows() {
 }
 const pending = () => DB.S.conflicts.length ? `<a class="note" style="border-radius:0" href="#/merge">${ic('warn')}<div><b>다르게 고친 내용 ${DB.S.conflicts.length}건</b><br>남길 내용을 골라야 함</div></a>` : DB.S.sync.pass && DB.S.dirty.length ? `<a class="note" style="border-radius:0" href="#/data"><div>아직 합치지 않은 자료 <b>${DB.S.dirty.length}건</b></div>${ic('next', 20)}</a>` : '';
 const listView = () => `${head('인물', null, `<a class="ib dark" href="#/add" aria-label="인물 추가">${ic('plus')}</a>`)}
-<div style="padding:4px 20px 12px;display:flex;flex-direction:column;gap:12px"><div class="f"><input type="search" data-in="q" aria-label="검색" placeholder="이름, 관계, 메모 검색" value="${esc(flt.q)}"></div>${seg('rel', ['전체', ...RELS].map(x => [x, x]), flt.rel)}</div>${installBar()}${pending()}<div class="body rowsbox">${listRows()}</div>`;
+<div style="padding:4px 20px 12px;display:flex;flex-direction:column;gap:12px"><div class="f"><input type="search" data-in="q" aria-label="검색" placeholder="저장한 사람 찾기" value="${esc(flt.q)}"></div>${seg('rel', ['전체', ...RELS].map(x => [x, x]), flt.rel)}</div>${installBar()}${pending()}<div class="body rowsbox">${listRows()}</div>`;
 
 // ---------- 인물 입력 ----------
 let form = null;
@@ -78,9 +79,9 @@ function formDate() { // 다른 달력의 날짜와 요일
 }
 const leapBox = () => needLeap() ? `<div class="f"><div class="l">${form.y}년에는 ${form.m}월이 두 번 있음</div>${seg('leap', [['no', '평달'], ['yes', '윤달'], ['unknown', '모름']], form.leap)}</div>` : '';
 const placeBox = () => {
-  const q = form.pq.replace(/\s/g, ''); if (form.noPlace || !q || form.place) return '';
-  const L = PLACES.map((p, i) => [p, i]).filter(([p]) => (p[0] + p[1]).replace(/\s/g, '').includes(q)).slice(0, 30);
-  return `<div class="places">${L.length ? L.map(([p, i]) => `<button type="button" data-act="place" data-i="${i}"><span>${p[0]} ${p[1]}</span><span class="xs">동경 ${p[2]}도</span></button>`).join('') : '<p class="s" style="padding:14px">찾지 못함. 지금의 시·군·구 이름으로 찾아야 함</p>'}</div>`;
+  if (form.noPlace || !form.pq.trim() || form.place) return '';
+  const L = findPlaces(form.pq, PLACES).slice(0, 30);
+  return `<div class="places">${L.length ? L.map(([p, i]) => `<button type="button" data-act="place" data-i="${i}"><span>${p[0]} ${p[1]}</span><span class="xs">동경 ${p[2]}도</span></button>`).join('') : '<p class="s" style="padding:14px">찾지 못함. 시·군·구까지만, 지금의 이름으로 넣어야 함</p>'}</div>`;
 };
 const inp = (k, l, a = '') => `<div class="f"><label for="i-${k}">${l}</label><input id="i-${k}" data-in="f.${k}" value="${esc(form[k])}" autocomplete="off" ${a}></div>`;
 const num = 'inputmode="numeric" pattern="[0-9]*"';
@@ -88,18 +89,28 @@ const chk = (k, l, s = '') => `<label class="chk"><input type="checkbox" data-ch
 const formView = () => `${head(form.id ? '인물 고치기' : '인물 추가', form.id ? `#/p/${form.id}/chart` : '#/people')}<div class="body">
 ${sec(inp('name', '이름'), `<div class="f"><div class="l">관계</div>${seg('f.rel', RELS.map(x => [x, x]), form.rel)}</div>`, `<div class="f"><div class="l">성별</div>${seg('f.sex', [['m', '남'], ['f', '여']], form.sex)}<span class="xs">대운 방향을 정할 때 필요함</span></div>`)}
 <div class="gap"></div>
-${sec(h2('출생일'), seg('f.cal', [['solar', '양력'], ['lunar', '음력'], ['unknown', '모름']], form.cal), `<div class="date">${inp('y', '연', num + ' maxlength="4" placeholder="1960"')}${inp('m', '월', num + ' maxlength="2"')}${inp('d', '일', num + ' maxlength="2"')}</div>`, `<div id="leap">${leapBox()}</div>`, `<div id="fdate" aria-live="polite">${formDate()}</div>`)}
+${sec(h2('출생일'), seg('f.cal', [['solar', '양력'], ['lunar', '음력'], ['unknown', '모름']], form.cal), `<div class="date">${inp('y', '연', num + ' maxlength="4"')}${inp('m', '월', num + ' maxlength="2"')}${inp('d', '일', num + ' maxlength="2"')}</div>`, `<div id="leap">${leapBox()}</div>`, `<div id="fdate" aria-live="polite">${formDate()}</div>`)}
 <div class="gap"></div>
 ${sec(h2('출생시각'), form.noTime ? '' : `<div class="row2">${inp('h', '시(0~23)', num + ' maxlength="2"')}${inp('mi', '분', num + ' maxlength="2"')}</div><p class="s">당시 시계에 보이던 시각을 그대로 넣음. 표준시와 서머타임은 앱이 보정함. 오후 3시는 15로 넣음.</p>`, chk('noTime', '출생시각 모름', '시주를 만들지 않고 연·월·일주만 풀이함'), form.noTime ? '' : chk('corrected', '이미 보정한 시각', '서머타임과 태양시를 모두 반영한 시각일 때만 고름'))}
 <div class="gap"></div>
-${sec(form.noPlace ? '' : inp('pq', '출생지(시·군·구)', 'placeholder="예: 유성구, 강릉시"'), `<div id="fplace">${placeBox()}</div>`, chk('noPlace', '출생지 모름', '태양시 보정 없이 계산함. 해외 출생은 지원하지 않음'), `<div class="f"><label for="i-memo">메모</label><textarea id="i-memo" rows="2" data-in="f.memo">${esc(form.memo)}</textarea></div>`, `<div id="ferr"></div>`, `<button class="btn" data-act="saveperson">확인하고 저장</button>`, form.id ? `<button class="btn red" data-act="delperson">이 사람 삭제</button>` : '')}</div>${foot('people')}`;
+${sec(form.noPlace ? '' : inp('pq', '출생지(시·군·구)', 'placeholder="예: 유성구, 강릉시"'), form.noPlace || form.place ? '' : '<p class="xs">글자를 넣은 뒤 아래에 나오는 목록에서 골라야 함</p>', `<div id="fplace">${placeBox()}</div>`, chk('noPlace', '출생지 모름', '태양시 보정 없이 계산함. 해외 출생은 지원하지 않음'), `<div class="f"><label for="i-memo">메모</label><textarea id="i-memo" rows="2" data-in="f.memo">${esc(form.memo)}</textarea></div>`, `<div id="ferr"></div>`, `<button class="btn" data-act="saveperson">확인하고 저장</button>`, form.id ? `<button class="btn red" data-act="delperson">이 사람 삭제</button>` : '')}</div>${foot('people')}`;
 function formError() {
-  if (!form.name.trim()) return '이름을 넣어야 함'; if (!form.sex) return '성별을 골라야 함';
-  const q = C.results(fb(), { lon: form.place?.lon ?? null, male: form.sex === 'm', mode: 'sun', zi: false }, today()); if (q.error) return q.error;
-  if (!form.noPlace && !form.place) return '출생지를 목록에서 고르거나 모름을 골라야 함';
+  if (!form.name.trim()) return ['#i-name', '이름을 넣어야 함']; if (!form.sex) return ['[data-seg="f.sex"]', '성별을 골라야 함'];
+  if (!form.cal) return ['[data-seg="f.cal"]', '양력, 음력, 모름 중 하나를 골라야 함'];
+  for (const [k, t] of [['y', '연도'], ['m', '월'], ['d', '일']]) if (!Number.isInteger(int(form[k]))) return ['#i-' + k, `태어난 ${t}${k === 'y' ? '를' : '을'} 숫자로 넣어야 함`];
+  if (needLeap() && !form.leap) return ['[data-seg="leap"]', '평달, 윤달, 모름 중 하나를 골라야 함'];
+  const ds = C.solarDates(fb(), today()); if (ds.error) return ['#i-y', ds.error];
+  if (!form.noTime) for (const [k, t, n] of [['h', '시', 23], ['mi', '분', 59]]) if (!(Number.isInteger(int(form[k])) && int(form[k]) >= 0 && int(form[k]) <= n)) return ['#i-' + k, `${t}를 0~${n} 숫자로 넣거나 출생시각 모름을 골라야 함`.replace('분를', '분을')];
+  const q = C.results(fb(), { lon: form.place?.lon ?? null, male: form.sex === 'm', mode: 'sun', zi: false }, today()); if (q.error) return ['#i-h', q.error];
+  if (!form.noPlace && !form.place) return ['#i-pq', '출생지를 목록에서 고르거나 모름을 골라야 함'];
+}
+const clearErr = () => document.querySelectorAll('.page .bad,.page .ferr').forEach(x => x.classList.contains('ferr') ? x.remove() : x.classList.remove('bad'));
+function markErr(sel, msg) { // 빈 칸 바로 아래에 알리고 그 칸으로 옮김
+  const t = $('.page ' + sel) || $('.page #ferr'), box = t.closest('.date,.row2') || t.closest('.seg') || t; t.closest('.seg')?.classList.add('bad'); if (t.tagName === 'INPUT') t.classList.add('bad');
+  box.insertAdjacentHTML('afterend', `<div class="box err ferr" role="alert">${esc(msg)}</div>`); t.scrollIntoView({ block: 'center' }); t.focus({ preventScroll: true });
 }
 async function savePerson() {
-  const e = formError(); if (e) { $('#ferr').innerHTML = `<div class="box err">${e}</div>`; $('#ferr').scrollIntoView({ block: 'center' }); return; }
+  const e = formError(); clearErr(); if (e) { markErr(...e); return; }
   const b = fb(), q = C.solarDates(b, today()), L = needLeap(), id = form.id || DB.uid();
   await DB.put('person', id, { name: form.name.trim(), rel: form.rel, sex: form.sex, date: { cal: b.cal, y: b.y, m: b.m, d: b.d, leap: b.cal === 'solar' ? null : L ? b.leap : 'no', solar: q.dates.map(D => C.fmtDate(D.date)) }, time: b.noTime ? { noTime: true } : { noTime: false, h: b.h, mi: b.mi, corrected: b.corrected }, place: form.noPlace ? null : form.place, memo: form.memo.trim(), std: C.STANDARD });
   form = null; toast('저장함'); location.hash = `#/p/${id}/chart`;
@@ -351,7 +362,7 @@ document.addEventListener('input', e => {
   if (k === 'q') { flt.q = v; lists(); }
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
-  else if (k.startsWith('f.')) { const f = k.slice(2); form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } upd('#ferr', ''); }
+  else if (k.startsWith('f.')) { const f = k.slice(2); form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } clearErr(); }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -386,7 +397,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-seg]'); if (!b) return;
   try {
     if (b.dataset.act) await ACT[b.dataset.act](b.dataset);
-    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } } else await SEG[s](v, b); }
+    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { clearErr(); form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } } else await SEG[s](v, b); }
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
