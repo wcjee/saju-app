@@ -98,6 +98,7 @@ function formError() {
   if (!form.name.trim()) return ['#i-name', '이름을 넣어야 함']; if (!form.sex) return ['[data-seg="f.sex"]', '성별을 골라야 함'];
   if (!form.cal) return ['[data-seg="f.cal"]', '양력, 음력, 모름 중 하나를 골라야 함'];
   for (const [k, t] of [['y', '연도'], ['m', '월'], ['d', '일']]) if (!Number.isInteger(int(form[k]))) return ['#i-' + k, `태어난 ${t}${k === 'y' ? '를' : '을'} 숫자로 넣어야 함`];
+  if (int(form.y) < 1000) return ['#i-y', '연도는 네 자리로 넣어야 함(예: 천구백칠십년은 1970)'];
   if (needLeap() && !form.leap) return ['[data-seg="leap"]', '평달, 윤달, 모름 중 하나를 골라야 함'];
   const ds = C.solarDates(fb(), today()); if (ds.error) return ['#i-y', ds.error];
   if (!form.noTime) for (const [k, t, n] of [['h', '시', 23], ['mi', '분', 59]]) if (!(Number.isInteger(int(form[k])) && int(form[k]) >= 0 && int(form[k]) <= n)) return ['#i-' + k, `${t}를 0~${n} 숫자로 넣거나 출생시각 모름을 골라야 함`.replace('분를', '분을')];
@@ -321,7 +322,7 @@ const lockText = () => working ? '여는 중…' : lockMsg || (isNew ? (pin1 ? '
 function lockUpd() { if (!$('.lock .dots')) return lockView(); $('#lockt').textContent = lockText(); const d = $('.lock .dots'); d.setAttribute('aria-label', `${pin.length}자리 입력됨`); [...d.children].forEach((x, i) => x.classList.toggle('on', i < pin.length)); }
 function lockView() {
   const c = (x, e) => `<div class="hj e${e}">${x}</div>`;
-  app.className = ''; app.innerHTML = `<main class="lock"><div class="art" aria-hidden="true"><div></div>${c('火', 1)}<div></div>${c('木', 0)}${c('土', 2)}${c('金', 3)}<div></div>${c('水', 4)}<div></div></div><div class="in"><div style="text-align:center"><h1 style="font-size:28px">사주풀이</h1><p class="s" id="lockt" role="status">${lockText()}</p></div><div class="dots" role="img" aria-label="${pin.length}자리 입력됨">${[0, 1, 2, 3, 4, 5].map(i => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join('')}</div><div class="keys">${'123456789'.split('').map(n => `<button data-act="key" data-n="${n}">${n}</button>`).join('')}<span></span><button data-act="key" data-n="0">0</button><button class="x" data-act="key" data-n="x" aria-label="지우기">${ic('del', 28)}</button></div>${isNew ? '<p class="xs" style="text-align:center">비밀번호를 잊으면 자료를 열 수 없음. 꼭 기억해 두어야 함</p>' : '<button class="xs" data-act="forgot" style="min-height:44px">비밀번호를 잊음</button>'}</div></main>`;
+  app.className = ''; app.innerHTML = `<main class="lock"><div class="art" aria-hidden="true"><div></div>${c('火', 1)}<div></div>${c('木', 0)}${c('土', 2)}${c('金', 3)}<div></div>${c('水', 4)}<div></div></div><div class="in"><div style="text-align:center"><h1 style="font-size:28px">사주풀이</h1><p class="s" id="lockt" role="status">${lockText()}</p><p class="xs">앱 판 ${VERSION}</p></div><div class="dots" role="img" aria-label="${pin.length}자리 입력됨">${[0, 1, 2, 3, 4, 5].map(i => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join('')}</div><div class="keys">${'123456789'.split('').map(n => `<button data-act="key" data-n="${n}">${n}</button>`).join('')}<span></span><button data-act="key" data-n="0">0</button><button class="x" data-act="key" data-n="x" aria-label="지우기">${ic('del', 28)}</button></div>${isNew ? '<p class="xs" style="text-align:center">비밀번호를 잊으면 자료를 열 수 없음. 꼭 기억해 두어야 함</p>' : '<button class="xs" data-act="forgot" style="min-height:44px">비밀번호를 잊음</button>'}</div></main>`;
 }
 async function key(n) {
   if (working) return; if (n === 'x') pin = pin.slice(0, -1); else if (pin.length < 6) pin += n; lockMsg = ''; lockUpd(); if (pin.length < 6) return;
@@ -362,7 +363,8 @@ document.addEventListener('input', e => {
   if (k === 'q') { flt.q = v; lists(); }
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
-  else if (k.startsWith('f.')) { const f = k.slice(2); form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } clearErr(); }
+  else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
+    form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } clearErr(); }
 });
 document.addEventListener('change', async e => {
   const t = e.target;
