@@ -1,0 +1,16 @@
+# 사주풀이
+
+혼자 쓰는 사주·주역 앱의 소스 코드임. 설치형 웹 앱(PWA)이며 서버가 없음. 입력한 자료는 기기 안에 암호화하여 저장하고 이 저장소에는 올리지 않음. 시험에 쓴 출생정보는 모두 가상임.
+
+- `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더)
+- `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
+
+## 자료 출처
+
+- 절기 시각: 한국천문연구원 24기 자료(2026-12-17 판)
+- 음양력 표: korean_lunar_calendar
+- 시·군·구 경도: 통계청 행정구역 경계(2018), southkorea/southkorea-maps
+- 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고 어찬주역절중 무영전본 효사(yigua.art)와 대조함. 우리말 뜻은 AI가 새로 씀
+- 한자 글꼴: Noto Serif KR(SIL Open Font License 1.1)
+
+풀이는 AI가 작성한 참고용이며 계산과 해석의 정확성을 보증하지 않음.

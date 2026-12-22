@@ -1,0 +1,7 @@
+{
+  "type": "module",
+  "private": true,
+  "name": "saju",
+  "scripts": { "build": "node build.mjs", "test": "node test/calc.mjs && node test/input.mjs && node test/merge.mjs" },
+  "devDependencies": { "@anthropic-ai/sdk": "1.24.0", "esbuild": "0.28.2" }
+}
