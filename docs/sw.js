@@ -1,4 +1,4 @@
-const C='saju-a980d4ab304c',F=["./","app.js","c-427Z5ASM.js","c-AQPQMCOU.js","c-CS7P2OUF.js","c-FHNXS7CM.js","c-FJU5IUGY.js","c-INTZ5T5Q.js","c-IWCAXVAF.js","c-UERHQNRA.js","hanja.woff2","icon-192.png","icon-512.png","icon-mask.png","index.html","manifest.webmanifest","style.css"];
+const C='saju-9ac514dbb99e',F=["./","app.js","c-427Z5ASM.js","c-AQPQMCOU.js","c-CS7P2OUF.js","c-FHNXS7CM.js","c-FJU5IUGY.js","c-INTZ5T5Q.js","c-IWCAXVAF.js","c-UERHQNRA.js","hanja.woff2","icon-192.png","icon-512.png","icon-mask.png","index.html","manifest.webmanifest","style.css"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('saju-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
