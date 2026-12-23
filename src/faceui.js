@@ -13,10 +13,13 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
   const whoSel = () => `<div class="f"><label for="fw">인물(고르지 않아도 됨)</label><select id="fw" data-face="who"><option value="">고르지 않음</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.name)} (${esc(p.rel)})</option>`).join('')}</select></div>`;
   const END = `<div class="ai">${F.END}</div>`;
 
+  /** 관상과 손금을 오가는 단추 */
+  const kinds = on => `<nav class="tabs kinds" aria-label="종류">${[['face', '관상'], ['palm', '손금']].map(([k, t]) => `<a href="#/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+
   // ---------- 사진 넣기 ----------
   function home() {
     const L = DB.list('face').sort((a, b) => b.at - a.at);
-    return `${head('관상')}<div class="body">${sec(note('재미로 보는 풀이입니다', '얼굴로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
+    return `${head('관상·손금')}<div class="body">${sec(kinds('face'), note('재미로 보는 풀이입니다', '얼굴로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
       live ? '<video id="fv" class="face" autoplay playsinline muted></video><button class="btn" data-act="fshot">찍기</button><button class="btn soft" data-act="fcamoff">그만두기</button>'
         : st.busy ? `<div class="box" role="status">${st.busy}</div>` : `<button class="btn" data-act="fcam">사진 찍기</button><button class="btn line" data-act="ffile">사진 고르기</button>`,
       '<input type="file" id="fcamf" data-face="file" accept="image/*" capture="environment" hidden><input type="file" id="ffilef" data-face="file" accept="image/*" hidden>',
@@ -96,13 +99,13 @@ ${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 �
     } catch (e) { toast('보관하지 못함: ' + e.message); }
     s.busy = ''; if (st === s && DB.S) render(true);
   }
-  /** 인물을 지울 때 그 사람의 관상 기록도 지울지 물음 */
+  /** 인물을 지울 때 그 사람의 관상·손금 기록도 지울지 물음 */
   async function personGone(id) {
-    const L = DB.list('face').filter(r => r.who === id); if (!L.length || !confirm(`이 사람의 관상 사진 ${L.length}장도 함께 지울까요? 취소를 누르면 사진과 기록은 남김`)) return;
-    try { await connect(); for (const r of L) { await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상 메뉴의 기록에서 지울 수 있음'); }
+    const L = [...DB.list('face'), ...DB.list('palm')].filter(r => r.who === id); if (!L.length || !confirm(`이 사람의 관상·손금 사진 ${L.length}장도 함께 지울까요? 취소를 누르면 사진과 기록은 남김`)) return;
+    try { await connect(); for (const r of L) { await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상·손금 메뉴의 기록에서 지울 수 있음'); }
   }
   return {
-    clear, draw, personGone, busy: () => !!st.busy, leave: () => { if (live) { stopLive(); } },
+    connect, nameOf, day, moveNote, kinds, cam, clear, draw, personGone, busy: () => !!st.busy, leave: () => { if (live) { stopLive(); } },
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
       fcam: async () => { if (!cam) return $('.page #fcamf').click(); try { live = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? '카메라를 쓸 수 있게 허용해야 함' : '카메라를 찾지 못함. 사진 고르기를 쓸 수 있음'); } if (!DB.S || !/^#\/face\/?$/.test(location.hash)) return stopLive(); render(true); },

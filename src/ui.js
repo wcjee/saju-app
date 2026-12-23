@@ -4,6 +4,7 @@ import * as T from './text.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
 import { make as makeFace } from './faceui.js';
+import { make as makePalm } from './palmui.js';
 import { refuse } from './banned.js';
 import { findPlaces } from './places.js';
 import YI from '../data/yi.json' with { type: 'json' };
@@ -29,7 +30,7 @@ const seg = (name, opts, on) => `<div class="seg ${name === 'kind' ? 'wrap' : ''
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
-const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역', '#/yi'], ['face', '관상', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
+const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역', '#/yi'], ['face', '관상·손금', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
 const para = x => `<div class="para"><p class="p">${esc(x.text)}</p>${chips(x.basis)}</div>`;
 const fold = (t, ...a) => sec(`<details><summary>${t}</summary><div>${a.join('')}</div></details>`);
 const TERM = [['오행', '세상의 기운을 나무(목)·불(화)·흙(토)·쇠(금)·물(수) 다섯으로 나눈 것'], ['일간', '태어난 날의 윗글자. 사주에서 나를 뜻함'], ['일지', '태어난 날의 아랫글자. 가까운 사람과 지내는 모습을 봄'], ['천간·지지', '간지의 윗글자와 아랫글자. 위는 겉으로 드러나는 일, 아래는 바탕이 되는 마음으로 봄'], ['십신', '나와 다른 글자의 사이를 열 가지로 부르는 이름. 아래 열 가지임'], ...Object.entries(T.SHORT), ['억부', '타고난 힘의 세기를 보고 넘치면 덜고 모자라면 채우는 방법'], ['조후', '태어난 계절을 보고 추우면 따뜻하게, 더우면 시원하게 맞추는 방법'], ['용신', '균형을 잡는 데 도움이 되는 기운'], ['격국', '태어난 달의 기운으로 본 역할의 틀'], ['대운', '10년마다 바뀌는 흐름'], ['연운', '한 해의 흐름'], ['일진', '그날의 간지'], ['합·충', '두 글자가 서로 끌리는 것을 합, 마주 부딪치는 것을 충이라고 함']];
@@ -351,8 +352,8 @@ async function push() {
   await DB.sent(); render(true);
 }
 
-// ---------- 관상 ----------
-const FACE = makeFace({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render: k => render(k), people, stamp, auto });
+// ---------- 관상·손금 ----------
+const KIT = { $, esc, head, foot, sec, h2, seg, note, ic, toast, render: k => render(k), people, stamp, auto }, FACE = makeFace(KIT), PALM = makePalm({ ...KIT, FACE });
 
 // ---------- 잠금 ----------
 let pin = '', pin1 = null, lockMsg = '', isNew = false, working = false;
@@ -372,15 +373,15 @@ async function key(n) {
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-async function lock() { FACE.clear(); await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
-let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && !syncing && !FACE.busy() && Date.now() - hid > 180000) lock(); else auto(); });
+async function lock() { FACE.clear(); PALM.clear(); await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
+let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && !syncing && !FACE.busy() && !PALM.busy() && Date.now() - hid > 180000) lock(); else auto(); });
 
 // ---------- 화면 전환 ----------
 let shown = '';
 function render(keep) {
   if (!DB.S) return lockView();
   const [, a, b, c, d] = (location.hash || '#/people').split('/'); let h, cls = '';
-  if (a !== 'add' && a !== 'edit') form = null; if (a !== 'face' || b) FACE.leave();
+  if (a !== 'add' && a !== 'edit') form = null; if (a !== 'face' || b) FACE.leave(); if (a !== 'palm' || b) PALM.leave();
   if (a === 'add') { if (!form || form.id) form = blank(); h = formView(); }
   else if (a === 'edit' && DB.get(b)) { if (!form || form.id !== b) form = toForm(DB.get(b)); h = formView(); }
   else if (a === 'p' && DB.get(b)?.name) {
@@ -388,11 +389,11 @@ function render(keep) {
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
     else { const v = { chart: chartView, reading: readingView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
-  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
+  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
-  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'face' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
-  shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw();
+  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'face' || a === 'palm' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
+  shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
 addEventListener('hashchange', () => { render(); if (DB.S?.dirty.length) auto(); });
@@ -407,7 +408,7 @@ document.addEventListener('input', e => {
     form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } clearErr(); }
 });
 document.addEventListener('change', async e => {
-  const t = e.target; if (t.dataset.face) FACE.change(t);
+  const t = e.target; if (t.dataset.face) FACE.change(t); if (t.dataset.palm) PALM.change(t);
   if (t.dataset.chk) { form[t.dataset.chk] = t.checked; if (t.dataset.chk === 'noPlace' && t.checked) { form.place = null; form.pq = ''; } render(true); }
   if (t.dataset.pick) { await DB.put('person', cur, { pick: t.dataset.pick }); render(true); }
   if (t.id === 'pullf' && t.files.length) { const fs = await Promise.all([...t.files].map(f => f.text())), a = []; t.value = ''; toast('합치는 중'); fs.sort((x, y) => (DB.peek(x)?.at || 0) - (DB.peek(y)?.at || 0)); for (const f of fs) a.push(await DB.importText(f)); report(a); render(true); }
@@ -415,7 +416,7 @@ document.addEventListener('change', async e => {
 const coin3 = () => { const u = crypto.getRandomValues(new Uint8Array(1))[0]; return 6 + (u & 1) + (u >> 1 & 1) + (u >> 2 & 1); };
 const val = s => $('.page ' + s)?.value || '';
 const ACT = {
-  ...FACE.act,
+  ...FACE.act, ...PALM.act,
   key: d => key(d.n), forgot: async () => { if (confirm('이 기기의 자료를 모두 지우고 처음부터 시작함. 합쳐 둔 파일이 있으면 합치기 암호로 되살릴 수 있음. 지울까요?')) { await DB.wipe(); isNew = true; lockMsg = ''; lockView(); } },
   place: d => { const p = PLACES[d.i]; form.place = { name: `${p[0]} ${p[1]}`, lon: p[2] }; form.pq = form.place.name; render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await DB.remove(id); location.hash = '#/people'; } },
@@ -441,7 +442,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-seg]'); if (!b) return;
   try {
     if (b.dataset.act) await ACT[b.dataset.act](b.dataset);
-    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { clearErr(); form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } } else if (s.startsWith('fp.')) FACE.pick(s.slice(3), v, b); else await SEG[s](v, b); }
+    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { clearErr(); form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } } else if (s.startsWith('fp.')) FACE.pick(s.slice(3), v, b); else if (s.startsWith('pp.')) PALM.pick(s.slice(3), v, b); else await SEG[s](v, b); }
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
