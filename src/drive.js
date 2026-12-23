@@ -59,3 +59,17 @@ export async function push(dev, name, text, day) {
   const B = (await find('backup')).filter(f => f.appProperties.dev === dev), t = B.find(f => f.appProperties.day === day);
   if (t) await put(t.id, text); else { await create({ name: `${day}_사주풀이백업_${name}.txt`, parents: [await folder()], appProperties: { saju: 'backup', dev, day } }, text); for (const f of B.sort((a, b) => a.appProperties.day.localeCompare(b.appProperties.day)).slice(0, Math.max(0, B.length + 1 - KEEP))) await call(`${API}/${f.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' }); }
 }
+
+// ---------- 관상 사진 ----------
+// 앱이 만든 "관상" 폴더에 둠. 위치가 아니라 표시(appProperties)로 찾으므로 사용자가 사주풀이 폴더 안으로 옮겨도 계속 씀
+const faceDir = async () => (await json(API + '?' + new URLSearchParams({ q: "appProperties has { key='saju' and value='facedir' } and trashed = false", fields: 'files(id,parents,appProperties)', orderBy: 'createdTime' }))).files[0];
+/** 사진을 올림. moved: 폴더를 처음 만든 자리에서 옮겼는지 */
+export async function putPhoto(name, blob) {
+  let d = await faceDir();
+  if (!d) { d = await json(API + '?fields=id,parents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '관상', mimeType: FTYPE, appProperties: { saju: 'facedir' } }) }); if (d.parents?.[0]) await call(`${API}/${d.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appProperties: { root: d.parents[0] } }) }); d.appProperties = { root: d.parents?.[0] }; }
+  const b = 'saju' + crypto.randomUUID(), body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [d.id], appProperties: { saju: 'face' } })}\r\n--${b}\r\nContent-Type: image/jpeg\r\n\r\n`, blob, `\r\n--${b}--`]);
+  const f = await json(UP + '?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }), root = d.appProperties?.root;
+  return { id: f.id, dir: d.id, moved: !!root && d.parents?.[0] !== root };
+}
+export const getPhoto = async id => (await call(`${API}/${id}?alt=media`)).blob();
+export const trashPhoto = id => call(`${API}/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' }).catch(e => { if (!/\(404/.test(e.message)) throw e; });
