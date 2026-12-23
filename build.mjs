@@ -1,7 +1,7 @@
 import esbuild from 'esbuild'; import fs from 'node:fs'; import crypto from 'node:crypto';
 const V = process.env.V || '개발판', out = 'docs';
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out);
-await esbuild.build({ entryPoints: { app: 'src/ui.js' }, bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022', outdir: out, chunkNames: 'c-[hash]', define: { VERSION: JSON.stringify(V) }, logLevel: 'warning', legalComments: 'none' });
+await esbuild.build({ entryPoints: { app: 'src/ui.js' }, bundle: true, splitting: true, format: 'esm', minify: true, target: 'es2022', outdir: out, chunkNames: 'c-[hash]', define: { VERSION: JSON.stringify(V), CLIENT_ID: JSON.stringify(process.env.CLIENT ?? fs.readFileSync('client-id.txt', 'utf8').trim()) }, logLevel: 'warning', legalComments: 'none' });
 for (const f of ['index.html', 'style.css']) fs.copyFileSync('src/' + f, out + '/' + f);
 for (const f of fs.readdirSync('public')) fs.copyFileSync('public/' + f, out + '/' + f);
 fs.writeFileSync(out + '/.nojekyll', ''); fs.writeFileSync(out + '/robots.txt', 'User-agent: *\nDisallow: /\n');

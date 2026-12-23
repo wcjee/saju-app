@@ -2,6 +2,7 @@ import * as C from './core.js';
 import * as R from './rules.js';
 import * as T from './text.js';
 import * as DB from './store.js';
+import * as G from './drive.js';
 import { refuse } from './banned.js';
 import { findPlaces } from './places.js';
 import YI from '../data/yi.json' with { type: 'json' };
@@ -51,14 +52,14 @@ let flt = { q: '', rel: '전체' };
 function listRows() {
   const q = flt.q.trim().toLowerCase();
   const L = people().filter(p => (flt.rel === '전체' || p.rel === flt.rel) && (!q || [p.name, p.rel, p.memo].join(' ').toLowerCase().includes(q)));
-  if (!L.length) return `<div class="empty"><p>${people().length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${people().length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. 자료 메뉴에서 가져와야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>`}</div>`;
+  if (!L.length) return `<div class="empty"><p>${people().length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${people().length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. ${useG() && DB.S.sync.pass ? '위의 합치기를 눌러야 보임</p>' : '자료 메뉴에서 합쳐야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>'}`}</div>`;
   return L.map(p => {
     const r = calc(p), x = r.list[chosen(p, r)]; if (!x) return '';
     const n = [p.date.cal === 'unknown' ? '달력 미확인' : p.date.leap === 'unknown' ? '윤달 미확인' : '', p.time.noTime ? '출생시각 모름' : '', r.list.length > 1 ? `결과 ${r.list.length}개` : '', x.chart.clock?.dst ? '서머타임 적용' : ''].filter(Boolean).join(' · ');
     return `<a class="person" href="#/p/${p.id}/chart" ${p.id === cur ? 'aria-current="true"' : ''}><div><b>${esc(p.name)}</b> <span class="r">${esc(p.rel)}</span><div class="b">${birthText(p)}</div>${n ? `<div class="n">${n}</div>` : ''}</div>${mini(rev(x.chart.pillars))}</a>`;
   }).join('') + '<p class="xs" style="padding:14px 20px">기둥은 왼쪽부터 시·일·월·연주 순서임</p>';
 }
-const pending = () => DB.S.conflicts.length ? `<a class="note" style="border-radius:0" href="#/merge">${ic('warn')}<div><b>다르게 고친 내용 ${DB.S.conflicts.length}건</b><br>남길 내용을 골라야 함</div></a>` : DB.S.sync.pass && DB.S.dirty.length ? `<a class="note" style="border-radius:0" href="#/data"><div>아직 합치지 않은 자료 <b>${DB.S.dirty.length}건</b></div>${ic('next', 20)}</a>` : '';
+const pending = () => DB.S.conflicts.length ? `<a class="note" style="border-radius:0" href="#/merge">${ic('warn')}<div><b>다르게 고친 내용 ${DB.S.conflicts.length}건</b><br>남길 내용을 골라야 함</div></a>` : DB.S.sync.pass && useG() ? `<div style="padding:0 20px 12px">${syncBtn(DB.S.dirty.length ? '' : 'soft').replace('>합치기<', `>${DB.S.dirty.length ? `합치기(새 내용 ${DB.S.dirty.length}건)` : '합치기'}<`)}</div>` : DB.S.sync.pass && DB.S.dirty.length ? `<a class="note" style="border-radius:0" href="#/data"><div>아직 합치지 않은 자료 <b>${DB.S.dirty.length}건</b></div>${ic('next', 20)}</a>` : '';
 const listView = () => `${head('인물', null, `<a class="ib dark" href="#/add" aria-label="인물 추가">${ic('plus')}</a>`)}
 <div style="padding:4px 20px 12px;display:flex;flex-direction:column;gap:12px"><div class="f"><input type="search" data-in="q" aria-label="검색" placeholder="저장한 사람 찾기" value="${esc(flt.q)}"></div>${seg('rel', ['전체', ...RELS].map(x => [x, x]), flt.rel)}</div>${installBar()}${pending()}<div class="body rowsbox">${listRows()}</div>`;
 
@@ -281,7 +282,7 @@ const dataView = () => {
   return `${head('자료')}<div class="body"><section class="sec dark"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div style="font-size:15px">아직 합치지 않은 자료</div><div style="font-size:44px;font-weight:700;line-height:1.1">${s.dirty.length}건</div></div>${s.conflicts.length ? `<a class="btn gold" href="#/merge">다른 내용 ${s.conflicts.length}건 고르기</a>` : ''}</div><div style="font-size:15px">마지막으로 받은 시각 ${when(sy.at)}<br>마지막으로 보낸 시각 ${when(sy.sentAt)}</div></section>
 ${installBar()}
 ${!sy.pass ? sec(h2('PC·휴대폰 자료 합치기'), '<p class="s">구글 드라이브의 사주풀이 폴더를 거쳐 두 기기의 자료를 합침. 파일은 아래 암호로 잠그므로 두 기기에 같은 암호를 넣어야 함. 비밀번호 6자리와 다르게, 10자 이상으로 정함.</p>', '<div class="f"><label for="sp">합치기 암호</label><input id="sp" type="password" autocomplete="new-password"></div>', '<div class="f"><label for="sp2">한 번 더</label><input id="sp2" type="password" autocomplete="new-password"></div>', '<button class="btn" data-act="setpass">암호 정하기</button>')
-    : sec(h2('PC·휴대폰 자료 합치기', esc(s.devName)), canDir ? `${rows([['폴더', dir ? esc(dir.name) : '아직 고르지 않음']])}<button class="btn" data-act="syncdir">${dir ? '지금 합치기' : '사주풀이 폴더를 고르고 합치기'}</button><p class="s">다른 기기의 자료를 읽어 합치고, 이 PC의 자료와 날짜별 백업을 같은 폴더에 저장함.</p>` : `<button class="btn" data-act="pull">1. 드라이브에서 가져오기</button><button class="btn line" data-act="push">2. 드라이브로 보내기</button><p class="s">가져오기를 누르면 파일 선택 창이 열림. 드라이브의 사주풀이 폴더에서 이름이 "${DB.TAG}_PC"로 시작하는 파일을 고름. 보내기를 누르면 공유 창에서 드라이브를 고르고 사주풀이 폴더에 저장함.</p>`, '<button class="btn soft" data-act="chpass">합치기 암호 바꾸기</button>', '<input type="file" id="pullf" multiple hidden accept=".txt,text/plain">')}
+    : (useG() ? sec(h2('PC·휴대폰 자료 합치기', esc(s.devName)), syncBtn(), `<p class="s">${G.linked() ? '구글 드라이브에 연결됨. 고친 내용은 잠시 뒤 저절로 합침' : '누르면 구글 드라이브에 연결해 가져오기와 보내기를 한 번에 함. 처음 한 번은 구글 계정을 고르고 허용함'}.</p>`, popFail ? '<div class="box err">구글 창이 열리지 않거나 닫힘. 계속 안 되면 아래 단추를 누름. 구글 화면을 다녀온 뒤 비밀번호를 한 번 더 넣으면 이어서 합침</div><button class="btn line" data-act="gredir">다른 방법으로 연결</button>' : '', s.sync.hint ? `<p class="xs">연결한 계정 ${esc(s.sync.hint)} · <button data-act="gforget" style="text-decoration:underline;min-height:44px">계정 바꾸기</button></p>` : '', '<p class="xs">드라이브의 "사주풀이_앱자료" 폴더에 암호로 잠근 파일을 둠. 앱은 자기가 만든 파일만 볼 수 있음</p>') : '') + (useG() ? '<div style="padding:0 20px 14px"><details><summary>파일로 직접 합치기(예비 방법)</summary><div>' : '') + sec(h2(useG() ? '파일로 합치기' : 'PC·휴대폰 자료 합치기', esc(s.devName)), canDir ? `${rows([['폴더', dir ? esc(dir.name) : '아직 고르지 않음']])}<button class="btn" data-act="syncdir">${dir ? '지금 합치기' : '사주풀이 폴더를 고르고 합치기'}</button><p class="s">다른 기기의 자료를 읽어 합치고, 이 PC의 자료와 날짜별 백업을 같은 폴더에 저장함.</p>` : `<button class="btn" data-act="pull">1. 드라이브에서 가져오기</button><button class="btn line" data-act="push">2. 드라이브로 보내기</button><p class="s">가져오기를 누르면 파일 선택 창이 열림. 드라이브의 사주풀이 폴더에서 이름이 "${DB.TAG}_PC"로 시작하는 파일을 고름. 보내기를 누르면 공유 창에서 드라이브를 고르고 사주풀이 폴더에 저장함.</p>`, '<button class="btn soft" data-act="chpass">합치기 암호 바꾸기</button>', '<input type="file" id="pullf" multiple hidden accept=".txt,text/plain">') + (useG() ? '</div></details></div>' : '')}
 <div class="gap"></div>${sec(h2('계산 기준'), '<b style="font-size:16px">밤 11시~자정 출생의 일주</b>', seg('zi', [['0', '자정에 바뀜'], ['1', '밤 11시에 바뀜']], s.set.zi ? '1' : '0'), '<b style="font-size:16px">태양시 대표값</b>', seg('mode', [['sun', '진태양시'], ['lon', '경도만'], ['none', '안 함']], s.set.mode), '<p class="s">고르지 않은 방식도 결과가 다르면 원국 화면에 함께 표시함.</p>')}
 <div class="gap"></div>${sec(h2('AI 상세 풀이', '선택 기능'), s.ai.key ? `<p class="s">API 키가 들어 있음(끝 4자리 ${esc(s.ai.key.slice(-4))}). 키는 암호화하여 이 기기에만 두고 합치기 파일에 넣지 않음.</p><button class="btn soft" data-act="delkey">키 지우기</button>` : '<div class="f"><label for="ak">Claude API 키</label><input id="ak" type="password" autocomplete="off" placeholder="sk-ant-..."></div><button class="btn line" data-act="setkey">키 저장</button>', '<p class="s">쓸 때마다 Anthropic에 사용료를 냄. 간지·괘와 판정값, 질문 분야만 보내며 Anthropic이 30일 동안 보관함. 콘솔에서 월 사용 한도를 정해 두는 것이 좋음.</p>')}
 <div class="gap"></div>${sec(h2('보안'), rows([['자료 암호화', '켜짐(AES-256)'], ['자동 잠금', '화면을 떠나고 3분 뒤']]), '<details><summary>비밀번호 바꾸기</summary><div><div class="f"><label for="p0">지금 비밀번호</label><input id="p0" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label for="p1">새 비밀번호 6자리</label><input id="p1" type="password" inputmode="numeric" maxlength="6"></div><button class="btn line" data-act="chpin">바꾸기</button></div></details>', '<button class="btn soft" data-act="lock">지금 잠그기</button>', '<p class="s">비밀번호를 잊으면 이 기기의 자료를 열 방법이 없음. 자료를 자주 합쳐 두면 합치기 암호로 되살릴 수 있음.</p>')}
@@ -293,7 +294,7 @@ function mergeView() {
   const A = DB.S.conflicts; return `${head('다르게 고친 내용', '#/data', '', A.length + '건')}<div class="body">${A.length ? sec('<p class="p">두 기기에서 서로 다르게 고침. 남길 내용을 고르기 전에는 덮어쓰지 않음.</p>') : sec('<p class="p">고를 내용이 없음</p>')}${A.map((c, i) => { const r = DB.S.recs[c.id], m = r.f[c.k] || { v: false, t: 0 }, n = r.f.name?.v || r.f.q?.v || '기록'; return sec(h2(`${esc(n)} · ${FN[c.k] || '내용'}`), `<button class="opt" data-act="keep" data-i="${i}" data-o="0"><span><small>이 기기 · ${when(m.t)}</small><b>${esc(fv(c.k, m.v))}</b></span>남기기</button><button class="opt" data-act="keep" data-i="${i}" data-o="1"><span><small>${esc(c.from.name)} · ${when(c.other.t)}</small><b>${esc(fv(c.k, c.other.v))}</b></span>남기기</button>`, ['date', 'time', 'place', 'sex'].includes(c.k) ? '<p class="s">고른 값으로 사주를 다시 계산함</p>' : ''); }).join('')}</div>${foot('data')}`;
 }
 const stamp = () => { const [y, m, d, h, mi] = C.parts(C.nowReal()); return String(y).slice(2) + two(m) + two(d) + two(h) + two(mi); };
-const report = (a, extra = '') => { const e = a.filter(x => x.error), ok = a.filter(x => !x.error), cf = DB.S.conflicts.length; toast([ok.length ? `${ok.length}개 파일에서 ${ok.reduce((s, x) => s + x.changed, 0)}개 항목을 합침` : '', cf ? `다른 내용 ${cf}건을 골라야 함` : '', e.length ? `${e.length}개 파일은 읽지 못함: ${e[0].error}` : '', extra].filter(Boolean).join('. ')); };
+const report = (a, extra = '') => { const e = a.filter(x => x.error), ok = a.filter(x => !x.error), cf = DB.S.conflicts.length; toast([ok.length ? `다른 기기 자료 ${ok.length}개에서 ${ok.reduce((s, x) => s + x.changed, 0)}개 항목을 합침` : e.length ? '' : '다른 기기의 자료는 아직 없음', cf ? `다른 내용 ${cf}건을 골라야 함` : '', e.length ? `${e.length}개 파일은 읽지 못함: ${e[0].error}` : '', extra].filter(Boolean).join('. ')); };
 async function syncDir() {
   if (!dir) { dir = await showDirectoryPicker({ id: 'saju', mode: 'readwrite' }); await DB.kvSet('dir', dir); }
   if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('폴더를 쓸 수 있게 허용해야 함');
@@ -308,6 +309,27 @@ async function syncDir() {
   for (const f of files) if (newest[f.o.dev] !== f.n && !res.find(r => r.n === f.n).error) { await put(bdir, '지난_' + f.o.at + '_' + f.n, f.t); await dir.removeEntry(f.n); }
   await DB.sent(); report(res, 'PC 자료와 백업을 저장함'); render(true);
 }
+// 구글 드라이브로 합치기: 받기, 합치기, 보내기를 한 번에 함
+const useG = () => !!G.CLIENT; let syncing = false, popFail = false, pendingSync = false, autoOff = false;
+const syncBtn = (cls = '') => `<button class="btn ${cls}" data-act="gsync" ${syncing ? 'disabled' : ''}>${syncing ? '합치는 중…' : '합치기'}</button>`;
+const typing = () => form || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+async function gsync(quiet) {
+  if (syncing || !DB.S?.sync.pass) return; syncing = true; if (!quiet) render(true);
+  try {
+    if (!G.linked()) { if (quiet) return; popFail = false; await G.connect(DB.S.sync.hint); }
+    if (!DB.S) return; const S = DB.S;
+    if (!S.sync.hint) { S.sync.hint = await G.account(); await DB.save(); }
+    const files = (await G.pull(S.dev)).sort((a, b) => (DB.peek(a.text)?.at || 0) - (DB.peek(b.text)?.at || 0)), res = [];
+    for (const f of files) { if (DB.S !== S) return; res.push(await DB.importText(f.text)); }
+    if (DB.S !== S) return; const r0 = DB.rev, out = await DB.exportText();
+    await G.push(S.dev, S.devName, out, stamp().slice(0, 6));
+    if (DB.S !== S) return; cache.clear(); const bad = res.filter(x => x.error); autoOff = !!bad.length;
+    if (!bad.length && DB.rev === r0) await DB.sent();
+    if (!quiet || bad.length || S.conflicts.length) report(res, bad.length ? '' : '이 기기의 자료도 드라이브에 저장함');
+  } catch (e) { if (e instanceof G.PopupError) popFail = true; if (DB.S && !quiet) toast('합치지 못함: ' + e.message); }
+  finally { syncing = false; if (DB.S && !(quiet && typing())) render(true); }
+}
+let autoT; const auto = () => { clearTimeout(autoT); autoT = setTimeout(() => { if (DB.S && useG() && !autoOff && G.linked()) gsync(true); }, 3000); }; // 연결돼 있는 동안은 고칠 때마다 저절로 합침
 async function push() {
   const f = new File([await DB.exportText()], `${DB.TAG}_휴대폰_${stamp()}.txt`, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return toast('보내지 않음'); if (e.name !== 'NotAllowedError') throw e; toast('준비됨. 보내기를 한 번 더 눌러야 함'); return; } }
@@ -330,11 +352,11 @@ async function key(n) {
   try {
   if (isNew) { if (!pin1) { pin1 = v; return lockUpd(); } if (pin1 !== v) { pin1 = null; lockMsg = '두 번호가 다름. 처음부터 다시 누르세요'; return lockUpd(); } working = true; lockUpd(); await DB.create(v); pin1 = null; }
   else { working = true; lockUpd(); const r = await DB.unlock(v); if (!r.ok) { working = false; lockMsg = r.wait ? `${r.wait}초 뒤에 다시 해야 함` : `비밀번호가 다름(${r.bad}번째)`; return lockUpd(); } }
-  working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render();
+  working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
 async function lock() { await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
-let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && Date.now() - hid > 180000) lock(); });
+let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && !syncing && Date.now() - hid > 180000) lock(); else auto(); });
 
 // ---------- 화면 전환 ----------
 let shown = '';
@@ -355,7 +377,7 @@ function render(keep) {
   app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0;
 }
-addEventListener('hashchange', () => render());
+addEventListener('hashchange', () => { render(); if (DB.S?.dirty.length) auto(); });
 const upd = (s, h) => { const e = $(s); if (e) e.innerHTML = h; };
 const lists = () => document.querySelectorAll('.rowsbox').forEach(e => { e.innerHTML = listRows(); });
 document.addEventListener('input', e => {
@@ -384,6 +406,7 @@ const ACT = {
   delyi: async () => { if (confirm('이 기록을 삭제할까요?')) { await DB.remove(location.hash.split('/')[2]); location.hash = '#/yi'; } }, tocast: () => { location.hash = '#/yi/cast'; },
   setpass: async () => { const a = val('#sp'), b = val('#sp2'); if (a.length < 10) return toast('10자 이상으로 정해야 함'); if (a !== b) return toast('두 암호가 다름'); DB.S.sync.pass = a; await DB.save(); toast('암호를 정함. 다른 기기에도 같은 암호를 넣어야 함'); render(true); },
   chpass: async () => { if (confirm('합치기 암호를 바꾸면 두 기기 모두 새 암호로 넣어야 함. 바꿀까요?')) { DB.S.sync.pass = ''; await DB.save(); render(true); } },
+  gsync: () => gsync(), gredir: () => G.redirect(DB.S.sync.hint), gforget: async () => { DB.S.sync.hint = ''; await DB.save(); G.forget(); render(true); toast('합치기를 누르면 계정을 다시 고름'); },
   syncdir: syncDir, pull: () => $('.page #pullf').click(), push, lock,
   setkey: async () => { const k = val('#ak').trim(); if (!k.startsWith('sk-ant-')) return toast('sk-ant- 로 시작하는 키를 넣어야 함'); DB.S.ai.key = k; await DB.save(); toast('키를 저장함'); render(true); }, delkey: async () => { DB.S.ai.key = ''; await DB.save(); render(true); },
   chpin: async () => { const b = val('#p1'); if (!/^\d{6}$/.test(b)) return toast('숫자 6자리로 정해야 함'); toast(await DB.changePin(val('#p0'), b) ? '비밀번호를 바꿈' : '지금 비밀번호가 다름'); render(true); },
@@ -403,4 +426,4 @@ document.addEventListener('click', async e => {
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
-(async () => { try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();
+(async () => { const g = G.returned(); if (g?.ok) pendingSync = true; else if (g) lockMsg = g.error; try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();

@@ -32,7 +32,8 @@ export async function changePin(oldPin, pin) { const v = await kvGet('vault'); t
 export async function wipe() { key = null; S = null; await tx('readwrite', s => s.clear()); }
 
 // ---------- 기록 ----------
-const touch = id => { if (!S.dirty.includes(id)) S.dirty.push(id); };
+export let rev = 0; // 고칠 때마다 늘어남. 보내는 사이에 고친 것이 있는지 봄
+const touch = id => { rev++; if (!S.dirty.includes(id)) S.dirty.push(id); };
 export const list = type => Object.entries(S.recs).filter(([, r]) => r.type === type && !r.f._del?.v).map(([id, r]) => ({ id, ...Object.fromEntries(Object.entries(r.f).map(([k, o]) => [k, o.v])) }));
 export const get = id => { const r = S.recs[id]; return r && !r.f._del?.v ? { id, type: r.type, ...Object.fromEntries(Object.entries(r.f).map(([k, o]) => [k, o.v])) } : null; };
 export async function put(type, id, fields) { const r = S.recs[id] ||= { type, f: {} }; let c = false; for (const k in fields) if (fields[k] !== undefined && setField(r, k, fields[k], S.dev, Date.now())) c = true; if (c) { touch(id); await save(); } return id; }
