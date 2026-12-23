@@ -24,12 +24,18 @@ const rows = r => `<div class="rows">${r.filter(Boolean).map(([a, b]) => `<div><
 const note = (t, b = '') => `<div class="note">${ic('warn')}<div><b>${t}</b>${b ? '<br>' + b : ''}</div></div>`;
 const chips = a => `<div class="chips"><i>근거</i>${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
 const tag = v => `<span class="tag t${['도움', '부담', '중립'].indexOf(v)}">${v}</span>`;
-const seg = (name, opts, on) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
+const seg = (name, opts, on) => `<div class="seg ${name === 'kind' ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
 const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역', '#/yi'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
 const para = x => `<div class="para"><p class="p">${esc(x.text)}</p>${chips(x.basis)}</div>`;
+const fold = (t, ...a) => sec(`<details><summary>${t}</summary><div>${a.join('')}</div></details>`);
+const TERM = [['오행', '세상의 기운을 나무(목)·불(화)·흙(토)·쇠(금)·물(수) 다섯으로 나눈 것'], ['일간', '태어난 날의 윗글자. 사주에서 나를 뜻함'], ['일지', '태어난 날의 아랫글자. 가까운 사람과 지내는 모습을 봄'], ['천간·지지', '간지의 윗글자와 아랫글자. 위는 겉으로 드러나는 일, 아래는 바탕이 되는 마음으로 봄'], ['십신', '나와 다른 글자의 사이를 열 가지로 부르는 이름. 아래 열 가지임'], ...Object.entries(T.SHORT), ['억부', '타고난 힘의 세기를 보고 넘치면 덜고 모자라면 채우는 방법'], ['조후', '태어난 계절을 보고 추우면 따뜻하게, 더우면 시원하게 맞추는 방법'], ['용신', '균형을 잡는 데 도움이 되는 기운'], ['격국', '태어난 달의 기운으로 본 역할의 틀'], ['대운', '10년마다 바뀌는 흐름'], ['연운', '한 해의 흐름'], ['일진', '그날의 간지'], ['합·충', '두 글자가 서로 끌리는 것을 합, 마주 부딪치는 것을 충이라고 함']];
+const GLOSS = () => fold('어려운 말 풀이', rows(TERM));
+const WAYN = { 억부: '힘의 세기', 조후: '계절' };
+const judgeTable = (t, z) => `<table><thead><tr><th>보는 방법</th><th>천간 ${z[0]}</th><th>지지 ${z[1]}</th></tr></thead><tbody>${t.rows.map(q => `<tr><th>${WAYN[q.how]}<br><span class="xs">${q.how} ${E[q.y]}</span></th><td>${tag(q.v[0])}</td><td>${tag(q.v[1])}</td></tr>`).join('')}</tbody></table>`;
+const LVC = { 도: 't0', 부: 't1', 섞: 't2' }, lvTag = t => `<span class="tag ${LVC[t[0]]}">${{ 도: '도움이 많음', 부: '부담이 많음', 섞: '섞임' }[t[0]]}</span>`;
 const paras = (ps, title = true) => ps.map(x => sec(title ? h2(esc(x.title)) : '', para(x))).join('');
 
 // ---------- 인물 계산 ----------
@@ -44,7 +50,7 @@ const chosen = (p, r) => Math.max(0, r.list.findIndex(x => x.key === p.pick));
 const CAL = { solar: '양력', lunar: '음력', unknown: '달력 모름' };
 const two = n => String(n).padStart(2, '0');
 const birthText = p => `${CAL[p.date.cal]} ${C.fmtDate([p.date.y, p.date.m, p.date.d])}${p.date.cal !== 'solar' && p.date.leap === 'yes' ? '(윤)' : ''} ${p.time.noTime ? '시각 모름' : two(p.time.h) + ':' + two(p.time.mi)} · ${p.sex === 'm' ? '남' : '여'} · ${p.place ? esc(p.place.name) : '출생지 모름'}`;
-const RELS = ['가족', '친척', '친구', '기타'];
+const RELS = ['가족', '친척', '친구', '직장', '기타'];
 const people = () => DB.list('person').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
 // ---------- 인물 목록 ----------
@@ -119,7 +125,7 @@ async function savePerson() {
 }
 
 // ---------- 사주 화면 공통 ----------
-const TABS = [['chart', '원국'], ['reading', '풀이'], ['luck', '대운'], ['year', '연운'], ['match', '궁합']];
+const TABS = [['chart', '원국'], ['reading', '풀이'], ['day', '오늘'], ['luck', '대운'], ['year', '연운'], ['match', '궁합']];
 const tabs = (id, on) => `<nav class="tabs" aria-label="보기">${TABS.map(([k, t]) => `<a href="#/p/${id}/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 function pillars(P) {
   const d = P[2][0], nm = ['시주', '일주', '월주', '연주'];
@@ -142,15 +148,15 @@ function chartView(p, r, i) {
     const k = c.zi ? 'zi' : 'mid', a = c.methods.none[k], b = c.methods[c.mode === 'none' ? 'sun' : c.mode][k], used = c.mode !== 'none', ch = [a.day !== b.day && '일주', a.hour !== b.hour && '시주'].filter(Boolean);
     const card = (t, m, v, on) => `<div class="${on ? 'on' : ''}">${t}${on ? ' · 대표값' : ''}<b>${C.fmtTime(c.methods[m].t)}</b>일주 ${hj(v.day)}<br>시주 ${hj(v.hour)}</div>`;
     const O = []; for (const m of ['none', 'lon', 'sun']) for (const z of ['mid', 'zi']) { const v = c.methods[m][z]; if ((v.day !== P[2] || v.hour !== P[3]) && !(m === 'none' && z === k)) O.push(`${MODE[m]}${z === 'zi' ? ', 밤 11시 일주 변경' : ', 자정 일주 변경'}: ${C.kor(v.day)} ${C.kor(v.hour)}`); }
-    sun = sec(h2('태양시 보정 전과 후'), c.clock?.dst ? '<p class="s">서머타임 1시간을 먼저 뺀 시각임</p>' : '', `<div class="cmp">${card('보정 전', 'none', a, !used)}${card('보정 후', c.mode === 'none' ? 'sun' : c.mode, b, used)}</div>`, ch.length ? note(`보정하면 ${ch.join('와 ')}가 바뀜`, `풀이는 대표값 ${hj(P[2])} ${hj(P[3])}로 함`) : '<p class="s">보정해도 일주와 시주가 같음</p>', O.length ? `<details><summary>다른 방식의 결과</summary><div>${O.map(t => `<p class="s">${t}</p>`).join('')}</div></details>` : '');
+    sun = sec(h2('태양시 보정 전과 후'), '<p class="s">시계 시각과 태어난 곳의 실제 해 위치는 조금 다름. 그 차이를 맞추기 전과 후를 함께 보여줌.</p>', c.clock?.dst ? '<p class="s">서머타임 1시간을 먼저 뺀 시각임</p>' : '', `<div class="cmp">${card('보정 전', 'none', a, !used)}${card('보정 후', c.mode === 'none' ? 'sun' : c.mode, b, used)}</div>`, ch.length ? note(`보정하면 ${ch.join('와 ')}가 바뀜`, `풀이는 대표값 ${hj(P[2])} ${hj(P[3])}로 함`) : '<p class="s">보정해도 일주와 시주가 같음</p>', O.length ? `<details><summary>다른 방식의 결과</summary><div>${O.map(t => `<p class="s">${t}</p>`).join('')}</div></details>` : '');
   }
   const u = x.unknown, L = c.luck;
-  return picker(p, r, i) + sec(u ? note('시주를 만들지 않음', '연·월·일주 여섯 글자만 풀이함. 시주에 따라 달라질 수 있음') : '', pillars(P), '<p class="xs">지지 아래 십신은 지장간 본기 기준</p>') + sun
+  return picker(p, r, i) + sec(u ? note('시주를 만들지 않음', '연·월·일주 여섯 글자만 풀이함. 시주에 따라 달라질 수 있음') : '', '<p class="s">태어난 해·달·날·시각을 두 글자씩 적은 것이 사주임. 태어난 날의 윗글자(일간)가 나를 뜻함.</p>', pillars(P), '<p class="xs">지지 아래 십신은 지장간 본기 기준</p>') + sun
     + `<div style="padding:0 20px"><a class="link" href="#/p/${p.id}/basis"><span>계산 근거 모두 보기</span>${ic('next', 22)}</a></div>`
     + (u ? sec(h2('하루 전체를 계산한 결과'), rows([['연주·월주', x.why === 'term' ? '절입으로 갈림' : '하루 내내 같음'], ['일주', C.kor(P[2])], ['대운수', L ? (L.num === L.hi.num ? L.num : `${L.num}~${L.hi.num}`) + `<br>${L.text}~${L.hi.text}` : '계산하지 못함'], ['강약', J.grade + '<br>시주 없이 판정'], ['종격·전왕격', '판정하지 않음']]), '<p class="s">밤 11시 이후나 자정 직후 출생이면 일주가 달라질 수 있음.</p>') : '')
     + sec(h2('오행 글자 수', `${P.filter(Boolean).length * 2}글자`), cnt.map((n, e) => `<div class="bar"><b>${E[e]}</b><div>${n ? `<s class="e${e}"></s>`.repeat(n) : '<span class="s">원국에 없음</span>'}</div><span>${n}</span></div>`).join(''))
-    + sec(h2('지장간', '맨 앞이 본기'), rows(rev(P).map((q, n) => q && [['시지', '일지', '월지', '연지'][n] + ' ' + hj(q[1]), hj([...R.H[q[1]]].join(' ')) + '<br>' + [...R.H[q[1]]].map(g => R.god(P[2][0], g)).join(' · ')])))
-    + sec(h2('원국 안의 합과 충'), inn.list.length ? rows(inn.list) : '<p class="s">합과 충이 없음</p>', inn.warn.length ? `<p class="s">월지나 일간의 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="s">합이 되어 오행이 바뀐다고 보지 않음.</p>')
+    + fold('지지 속에 든 글자(지장간)', '<p class="xs">맨 앞이 본기</p>', rows(rev(P).map((q, n) => q && [['시지', '일지', '월지', '연지'][n] + ' ' + hj(q[1]), hj([...R.H[q[1]]].join(' ')) + '<br>' + [...R.H[q[1]]].map(g => R.god(P[2][0], g)).join(' · ')])))
+    + fold('사주 안의 합과 충', inn.list.length ? rows(inn.list) : '<p class="s">합과 충이 없음</p>', inn.warn.length ? `<p class="s">월지나 일간의 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="s">합이 되어 오행이 바뀐다고 보지 않음.</p>') + GLOSS()
     + (p.memo ? sec(h2('메모'), `<p class="p" style="white-space:pre-wrap">${esc(p.memo)}</p>`) : '');
 }
 function basisView(p, r, i) {
@@ -164,40 +170,46 @@ ${sec(`<p class="xs">계산기준서 ${C.STANDARD} 판 적용</p>`)}</div>${foot
 const yongRow = (t, e, g, s) => `<div class="yong"><div class="tile e${e}">${E[e]}</div><div><b>${t}</b><div class="s">${g} · ${s}</div></div></div>`;
 function readingView(p, r, i) {
   const c = r.list[i].chart, P = c.pillars, J = R.judge(P), D = R.el(J.d), g = R.gyeok(P), t = T.reading(P, J), inn = R.inner(P), yn = b => b ? 1 : 0;
-  return `<section class="sec dark"><div><div style="font-size:15px">강약 판정</div><div style="font-size:34px;font-weight:700;line-height:1.2">${J.grade}</div></div><div class="grade">${R.GRADES.map((x, n) => `<div class="${n === J.s ? 'on' : ''}">${x}</div>`).join('')}</div></section>`
-    + sec(rows([[`득령 ${yn(J.a)}점`, `월지 ${hj(P[1][1])}는 ${R.groupOf(R.godZ(J.d, P[1][1]))}`], [`득지 ${yn(J.b)}점`, `무거운 뿌리 ${J.main}개, 가벼운 뿌리 ${J.sub}개`], [`득세 ${yn(J.c)}점`, `${J.total}글자 중 비겁·인성 ${J.k}개`], [`보정 ${J.adj}점`, `합계 ${J.sum}점`]]), inn.warn.length ? `<p class="s">월지나 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="xs">등급 점수는 이 앱의 기준서에서 정한 값이며 고전에 있는 점수가 아님</p>')
-    + sec(h2('방법별 용신', '하나로 합치지 않음'), `<div>${J.eok.map((e, n) => yongRow(`억부 용신 · ${E[e]}`, e, R.REL[J.ek[n]], R.where(P, e))).join('')}${J.jo.map(e => yongRow(`조후 용신 · ${E[e]}`, e, R.REL[(e - D + 5) % 5], R.where(P, e))).join('')}${g.map(x => x.sang.length ? x.sang.map(s => yongRow(`격국 · ${x.name}`, s.e, `상신 후보 ${s.rel}`, R.where(P, s.e))).join('') : `<div class="yong"><div><b>격국 · ${x.name}</b><div class="s">월지 밖에서 쓰임을 찾음. 상신 후보는 자동으로 고르지 않음</div></div></div>`).join('')}</div>`, J.cmp === '상충' ? note('억부와 조후가 상충함', '서로 극하는 관계임. 요약은 억부를 기준으로 하고 두 관점을 함께 적음') : J.cmp ? `<p class="s">억부와 조후: ${J.cmp}</p>` : '<p class="s">봄·가을 출생의 조후 용신은 아직 정하지 않음.</p>', J.s >= 2 && J.why.includes(0) ? `<p class="s">다른 견해: 비겁이 많을 때 식상(${E[(D + 1) % 5]})으로 기운을 빼는 것으로도 봄.</p>` : '')
-    + paras(t.filter(x => !x.topic)) + sec(h2('주제별 힘'), t.filter(x => x.topic).map(x => `<details><summary>${x.title}</summary><div>${para(x)}</div></details>`).join('')) + AI + aiBox(p, 'reading', r.list[i]);
+  return `<section class="sec dark"><div><div style="font-size:15px">한마디로 보면</div><div style="font-size:26px;font-weight:700;line-height:1.35">${T.EASY[J.grade][0]}</div></div></section>`
+    + paras(t.filter(x => !x.topic)) + sec(h2('분야별로 보기'), t.filter(x => x.topic).map(x => `<details><summary>${x.title}</summary><div>${para(x)}</div></details>`).join(''))
+    + fold('전문 용어로 본 근거', h2('강약 판정', J.grade), `<div class="grade light">${R.GRADES.map((x, n) => `<div class="${n === J.s ? 'on' : ''}">${x}</div>`).join('')}</div>`, rows([[`득령 ${yn(J.a)}점`, `월지 ${hj(P[1][1])}는 ${R.groupOf(R.godZ(J.d, P[1][1]))}`], [`득지 ${yn(J.b)}점`, `무거운 뿌리 ${J.main}개, 가벼운 뿌리 ${J.sub}개`], [`득세 ${yn(J.c)}점`, `${J.total}글자 중 비겁·인성 ${J.k}개`], [`보정 ${J.adj}점`, `합계 ${J.sum}점`]]), inn.warn.length ? `<p class="s">월지나 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="xs">등급 점수는 이 앱의 기준서에서 정한 값이며 고전에 있는 점수가 아님</p>', h2('방법별 용신', '하나로 합치지 않음'), `<div>${J.eok.map((e, n) => yongRow(`억부 용신 · ${E[e]}`, e, R.REL[J.ek[n]], R.where(P, e))).join('')}${J.jo.map(e => yongRow(`조후 용신 · ${E[e]}`, e, R.REL[(e - D + 5) % 5], R.where(P, e))).join('')}${g.map(x => x.sang.length ? x.sang.map(s => yongRow(`격국 · ${x.name}`, s.e, `상신 후보 ${s.rel}`, R.where(P, s.e))).join('') : `<div class="yong"><div><b>격국 · ${x.name}</b><div class="s">월지 밖에서 쓰임을 찾음. 상신 후보는 자동으로 고르지 않음</div></div></div>`).join('')}</div>`, J.cmp === '상충' ? note('억부와 조후가 상충함', '서로 극하는 관계임. 요약은 억부를 기준으로 하고 두 관점을 함께 적음') : J.cmp ? `<p class="s">억부와 조후: ${J.cmp}</p>` : '<p class="s">봄·가을 출생의 조후 용신은 아직 정하지 않음.</p>', J.s >= 2 && J.why.includes(0) ? `<p class="s">다른 견해: 비겁이 많을 때 식상(${E[(D + 1) % 5]})으로 기운을 빼는 것으로도 봄.</p>` : '')
+    + GLOSS() + AI + aiBox(p, 'reading', r.list[i]);
 }
-const lrow = (p, l, J, cr, t) => { const w = R.luckTotal(l.gz, J), d = J.d; return `<button class="lrow ${cr ? 'cur' : ''}" data-act="luck" data-k="${esc(l.gz)}" aria-pressed="${t}">${mini([l.gz], 38)}<div><b>${l.ym}${cr ? ' · 지금' : ''}</b><div class="s">만 ${l.age}세(세는 ${+l.ym.slice(0, 4) - p.by + 1}세)</div><div style="font-size:15px">${R.god(d, l.gz[0])} · ${R.godZ(d, l.gz[1])}</div></div><div class="v">${w.rows.map(q => `<div><i>${q.how} ${E[q.y]}</i>${q.v.map(tag).join('')}</div>`).join('')}</div></button>`; };
+const two2 = (d, z) => [...new Set([R.god(d, z[0]), R.godZ(d, z[1])])].map(g => T.SHORT[g]).join(', ');
+const lrow = (p, l, J, cr, t) => { const w = R.luckTotal(l.gz, J), d = J.d; return `<button class="lrow ${cr ? 'cur' : ''}" data-act="luck" data-k="${esc(l.gz)}" aria-pressed="${t}">${mini([l.gz], 38)}<div><b>${l.ym}${cr ? ' · 지금' : ''}</b><div class="s">만 ${l.age}세(세는 ${+l.ym.slice(0, 4) - p.by + 1}세)</div><div style="font-size:15px">${two2(d, l.gz)}</div></div>${lvTag(w.total)}</button>`; };
 let luckSel = null;
 function luckView(p, r, i) {
   const x = r.list[i], c = x.chart, L = c.luck, P = c.pillars, J = R.judge(P); if (!L) return sec(note('대운을 계산하지 못함', '1920년 소한 전 출생이라 앞 절입 시각이 자료에 없음'));
   const now = C.luckAt(L, C.nowReal()), by = x.date[0], sel = L.list.find(l => l.gz === luckSel) || L.list[Math.max(0, now)], t = T.luckText(P, J, sel.gz), isNow = L.list.indexOf(sel) === now;
   return (L.hi && L.hi.text !== L.text ? sec(note('시작 시기가 범위로 나옴', `출생시각을 몰라 ${L.text}~${L.hi.text}임. 아래 연월은 가장 이른 값임`)) : '')
-    + `<section class="sec" id="lucktop"><div style="display:flex;gap:16px;align-items:center">${mini([sel.gz], 64)}<div><div class="s">${isNow ? '지금 대운' : '고른 대운'} · ${sel.ym}부터</div><b style="font-size:22px;line-height:1.3">${C.kor(sel.gz)} · ${R.god(J.d, sel.gz[0])}, ${R.godZ(J.d, sel.gz[1])}</b><div>${t.total}</div></div></div></section>${paras(t.paras)}`
-    + `<div class="h2" style="padding:14px 20px 10px;border-bottom:1.5px solid var(--ink)"><span>시작 연월 · ${L.fwd ? '순행' : '역행'} · 대운수 ${L.num}</span><span>용신별 천간 · 지지</span></div>${L.list.map((l, n) => lrow({ by }, l, J, n === now, l === sel)).join('')}<p class="xs" style="padding:14px 20px">누르면 그 대운의 풀이가 위에 나옴. 첫 대운은 출생 ${L.text} 뒤에 시작함. 점수와 순위는 매기지 않음.<br>다른 견해: 천간 5년, 지지 5년으로 나누어 보기도 함.</p>${AI}${aiBox(p, 'luck', x, sel.gz)}`;
+    + `<section class="sec" id="lucktop"><div style="display:flex;gap:16px;align-items:center">${mini([sel.gz], 64)}<div><div class="s">${isNow ? '지금 지나는 10년' : '고른 10년'} · ${sel.ym}부터</div><b style="font-size:22px;line-height:1.3">${two2(J.d, sel.gz)}</b><div>${t.total}</div></div></div></section>${paras(t.paras)}${fold('전문 용어로 본 근거', rows([['간지', `${C.kor(sel.gz)} ${hj(sel.gz)}`], ['십신', `${R.god(J.d, sel.gz[0])} · ${R.godZ(J.d, sel.gz[1])}`]]), judgeTable(t, sel.gz), rows(R.against(P, sel.gz, '대운')))}${GLOSS()}`
+    + `<div class="h2" style="padding:14px 20px 10px;border-bottom:1.5px solid var(--ink)"><b>10년씩 보는 흐름</b><span>${L.fwd ? '순행' : '역행'} · 대운수 ${L.num}</span></div>${L.list.map((l, n) => lrow({ by }, l, J, n === now, l === sel)).join('')}<p class="xs" style="padding:14px 20px">누르면 그 10년의 풀이가 위에 나옴. 첫 대운은 출생 ${L.text} 뒤에 시작함. 점수와 순위는 매기지 않음.<br>다른 견해: 천간 5년, 지지 5년으로 나누어 보기도 함.</p>${AI}${aiBox(p, 'luck', x, sel.gz)}`;
 }
 function yearView(p, r, i, y) {
   const x = r.list[i], c = x.chart, P = c.pillars, J = R.judge(P), now = C.sajuYearNow(C.nowReal()); y = Math.min(2051, Math.max(c.sajuYear, y || (C.parts(C.nowReal())[1] === 12 ? now + 1 : now)));
   const yp = C.yearPillar(y), L = c.luck, t0 = C.ipchun(y), t1 = C.ipchun(y + 1), li = L ? C.luckAt(L, t0) : -1, lk = li >= 0 ? L.list[li] : null, nx = L && L.list.find(l => l.t > t0 && l.t < t1), t = T.yearText(P, J, yp, lk?.gz, nx), e = R.elOf(yp[0]), ag = R.against(P, yp, '연운');
-  const lt = '23'.includes(e), a = (n) => n >= c.sajuYear && n <= 2051 ? `<a href="#/p/${p.id}/year/${n}">${n < y ? ic('back', 20) : ''}${n} ${C.kor(C.yearPillar(n))}${n > y ? ic('next', 20) : ''}</a>` : '<span></span>';
-  return `<div class="year e${e}"><div class="hj">${yp[0]}<br>${yp[1]}</div><div><b>${y}</b>${T.j(R.god(J.d, yp[0]), '과', '와')} ${R.godZ(J.d, yp[1])}의 해<br>입춘부터 적용<br>${C.fmt(t0)}</div></div><div class="ynav">${a(y - 1)}${a(y + 1)}</div>`
-    + sec(h2('원국·대운·연운 겹쳐 보기', t.total), `<div class="over">${rev(P).map((q, n) => `<div>${['시', '일', '월', '연'][n]}${mini([q], 38)}</div>`).join('')}${lk ? `<div>대운${mini([lk.gz], 38)}</div>` : ''}<div>연운${mini([yp], 38)}</div></div>`, nx ? `<p class="s">${nx.ym}에 ${C.kor(nx.gz)} 대운으로 ${lk ? '바뀜' : '첫 대운이 시작됨'}.</p>` : '', ag.length ? rows(ag) : '<p class="s">원국과 이루는 합과 충이 없음</p>')
-    + sec(h2('용신별 판정'), `<table><thead><tr><th>관점</th><th>천간 ${yp[0]}</th><th>지지 ${yp[1]}</th></tr></thead><tbody>${t.rows.map(q => `<tr><th>${q.how}(${E[q.y]})</th><td>${tag(q.v[0])}</td><td>${tag(q.v[1])}</td></tr>`).join('')}</tbody></table>`) + paras(t.paras) + AI + aiBox(p, 'year', x, String(y));
+  const a = (n) => n >= c.sajuYear && n <= 2051 ? `<a href="#/p/${p.id}/year/${n}">${n < y ? ic('back', 20) : ''}${n} ${C.kor(C.yearPillar(n))}${n > y ? ic('next', 20) : ''}</a>` : '<span></span>';
+  return `<div class="year e${e}"><div class="hj">${yp[0]}<br>${yp[1]}</div><div><b>${y}</b>${two2(J.d, yp)}의 해<br>${T.total(t.total, 'year')}<br>${C.fmt(t0)} 입춘부터</div></div><div class="ynav">${a(y - 1)}${a(y + 1)}</div>`
+    + paras(t.paras) + fold('전문 용어로 본 근거', h2('사주·대운·연운 겹쳐 보기'), `<div class="over">${rev(P).map((q, n) => `<div>${['시', '일', '월', '연'][n]}${mini([q], 38)}</div>`).join('')}${lk ? `<div>대운${mini([lk.gz], 38)}</div>` : ''}<div>연운${mini([yp], 38)}</div></div>`, nx ? `<p class="s">${nx.ym}에 ${C.kor(nx.gz)} 대운으로 ${lk ? '바뀜' : '첫 대운이 시작됨'}.</p>` : '', ag.length ? rows(ag) : '<p class="s">원국과 이루는 합과 충이 없음</p>', judgeTable(t, yp)) + GLOSS() + AI + aiBox(p, 'year', x, String(y));
+}
+function dayView(p, r, i, s) { // 오늘의 운세. 날짜는 자정에 바뀜
+  const x = r.list[i], P = x.chart.pillars, J = R.judge(P), n0 = today(), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''), n = m && C.validSolar(+m[1], +m[2], +m[3]) ? C.dayNo(+m[1], +m[2], +m[3]) : n0, D = C.fromDay(n), z = C.gz(C.dayIdx(n * 1440)), t = T.dayText(P, J, z), e = R.elOf(z[0]), ds = C.fmtDate(D);
+  const a = (k, w) => { const q = C.fromDay(k), nm = k === n0 ? '오늘' : `${q[1]}월 ${q[2]}일`; return `<a href="#/p/${p.id}/day${k === n0 ? '' : '/' + C.fmtDate(q)}">${w < 0 ? ic('back', 20) : ''}${nm}${w > 0 ? ic('next', 20) : ''}</a>`; };
+  return `<div class="year e${e}"><div class="hj">${z[0]}<br>${z[1]}</div><div><div>${n === n0 ? '오늘의 운세' : `${D[0]}년`}</div><b style="font-size:32px;margin:4px 0 10px">${D[1]}월 ${D[2]}일 ${C.weekday(...D)}요일</b>${t.line}<br>${T.total(t.total, 'day')}</div></div><div class="ynav">${a(n - 1, -1)}${n !== n0 ? a(n0, 0) : ''}${a(n + 1, 1)}</div>`
+    + paras(t.paras) + sec(note('오늘의 운세 기준은 초안임', '확정한 해석기준서에는 하루 운세 규칙이 없어 대운·연운과 같은 방법을 그날에 적용함. 큰 결정은 하루 운세로 정하지 않는 것이 좋음'))
+    + fold('전문 용어로 본 근거', rows([['그날의 간지(일진)', `${C.kor(z)} ${hj(z)}`], ['십신', `${R.god(J.d, z[0])} · ${R.godZ(J.d, z[1])}`]]), judgeTable(t, z), rows(R.against(P, z, '일진'))) + GLOSS() + AI + aiBox(p, 'day', x, ds);
 }
 let kind = {};
 function matchView(p, r, i, oid) {
-  const o = oid && DB.get(oid); if (!o || o.id === p.id) { const L = people().filter(x => x.id !== p.id); return sec(h2('상대 고르기'), L.length ? '' : '<p class="s">비교할 사람을 먼저 저장해야 함</p>') + L.map(x => { const q = calc(x); return `<a class="person" href="#/p/${p.id}/match/${x.id}"><div><b>${esc(x.name)}</b> <span class="r">${esc(x.rel)}</span></div>${mini(rev(q.list[chosen(x, q)].chart.pillars))}</a>`; }).join(''); }
-  const q = calc(o), A = r.list[i], B = q.list[chosen(o, q)], PA = A.chart.pillars, PB = B.chart.pillars, M = R.pairJudge(PA, PB), K = kind[p.id + o.id] || kind[o.id + p.id] || (p.rel === '친구' || o.rel === '친구' ? '친구·동료' : '가족'), nw = C.nowReal(), lk = x => { const l = x.chart.luck, n = C.luckAt(l, nw); return n < 0 ? '아직 시작 전' : `${C.kor(l.list[n].gz)} · ${R.luckTotal(l.list[n].gz, R.judge(x.chart.pillars)).total}`; };
+  const o = oid && DB.get(oid); if (!o || o.id === p.id) { const L = people().filter(x => x.id !== p.id); return sec(h2('누구와의 사이를 볼까요'), '<p class="s">가족, 친구, 직장 동료, 거래 상대 등 저장한 사람이면 누구나 볼 수 있음</p>', L.length ? '' : '<p class="s">비교할 사람을 먼저 저장해야 함</p>') + L.map(x => { const q = calc(x); return `<a class="person" href="#/p/${p.id}/match/${x.id}"><div><b>${esc(x.name)}</b> <span class="r">${esc(x.rel)}</span></div>${mini(rev(q.list[chosen(x, q)].chart.pillars))}</a>`; }).join(''); }
+  const q = calc(o), A = r.list[i], B = q.list[chosen(o, q)], PA = A.chart.pillars, PB = B.chart.pillars, M = R.pairJudge(PA, PB), K = kind[p.id + o.id] || kind[o.id + p.id] || T.kindOf(p.rel, o.rel), nw = C.nowReal(), lk = x => { const l = x.chart.luck, n = C.luckAt(l, nw); return n < 0 ? '아직 시작 전' : `${two2(x.chart.pillars[2][0], l.list[n].gz)}<br>${R.luckTotal(l.list[n].gz, R.judge(x.chart.pillars)).total}`; };
   const who = (x, P) => `<div style="display:flex;flex-direction:column;gap:8px;align-items:center"><b>${esc(x.name)}</b>${mini(rev(P), 36)}</div>`, sup = (n, m, s) => rows(s.map(z => [`${esc(n)}의 ${z.how} ${E[z.y]}`, `${esc(m)}에게 ${z.lv === '없음' ? '드러나지 않음' : `${z.lv} (${z.n}개 중 ${z.k}개)`}`]));
   const el = R.el(PA[2][0]), e2 = R.el(PB[2][0]), rl = [`둘 다 ${E[el]}`, `${E[el]}가 ${E[e2]}를 생함`, `${E[el]}가 ${E[e2]}를 극함`, `${E[e2]}가 ${E[el]}를 극함`, `${E[e2]}가 ${E[el]}를 생함`][M.r].replace(/([목금])가/, '$1이').replace(/(화|토|수)를|([목금])를/, (m, a, b) => a ? a + '를' : b + '을');
   return sec(`<div class="row2">${who(p, PA)}${who(o, PB)}</div>`, `<a class="btn soft" href="#/p/${p.id}/match">상대 바꾸기</a>`, seg('kind', T.KINDS.map(k => [k, k]), K), (!PA[3] || !PB[3]) ? '<p class="s">출생시각을 모르는 사람이 있어 시주를 빼고 봄. 시주에 따라 달라질 수 있음.</p>' : '', (r.list.length > 1 || q.list.length > 1) ? '<p class="s">가능한 결과가 여럿인 사람은 원국 화면에서 고른 결과로 봄.</p>' : '')
-    + sec(note('궁합 기준은 초안임', '아직 확정하지 않은 기준서로 풀이함. 점수나 좋고 나쁨의 등급은 매기지 않음'))
-    + sec(h2('두 사람의 일간', M.gan), `<div style="display:grid;grid-template-columns:72px 1fr 72px;gap:12px;align-items:center">${tile(M.a)}<div style="text-align:center;font-size:16px;line-height:1.6"><b>${rl}</b><br>${esc(p.name)}에게 ${hj(M.b)}은 ${M.ab}<br>${esc(o.name)}에게 ${hj(M.a)}은 ${M.ba}</div>${tile(M.b)}</div>`)
-    + paras(T.pairText(M, K).map(t => ({ ...t, basis: t.basis.map(b => b.replace(/^1의/, p.name + '의').replace(/^2의/, o.name + '의')) }))) + sec(h2('용신별로 채우는 정도'), sup(p.name, o.name, M.s1), sup(o.name, p.name, M.s2))
-    + sec(h2('지금 대운'), rows([[esc(p.name), lk(A)], [esc(o.name), lk(B)]]))
-    + sec(h2('그 밖의 합과 충', '앞이 ' + esc(p.name)), rows(M.list), '<p class="s">대부분의 두 사람에게 합과 충이 함께 나타남. 풀이의 결론에는 쓰지 않으며, 합이 되어 오행이 바뀐다고 보지 않음.</p>') + AI + aiBox(p, 'match', A, o.id + '|' + K, B);
+    + paras(T.pairText(M, K, p.name, o.name))
+    + sec(h2('두 사람이 지금 지나는 10년'), rows([[esc(p.name), lk(A)], [esc(o.name), lk(B)]]))
+    + sec(note('궁합 기준은 초안임', '아직 확정하지 않은 기준서로 풀이함. 점수나 좋고 나쁨의 등급은 매기지 않으며, 사이가 잘되고 안되고를 정해 주는 것이 아님'))
+    + fold('전문 용어로 본 근거', h2('두 사람의 일간', M.gan), `<div style="display:grid;grid-template-columns:72px 1fr 72px;gap:12px;align-items:center">${tile(M.a)}<div style="text-align:center;font-size:16px;line-height:1.6"><b>${rl}</b><br>${esc(p.name)}에게 ${hj(M.b)}은 ${M.ab}<br>${esc(o.name)}에게 ${hj(M.a)}은 ${M.ba}</div>${tile(M.b)}</div>`, h2('용신별로 채우는 정도'), sup(p.name, o.name, M.s1), sup(o.name, p.name, M.s2), h2('그 밖의 합과 충', '앞이 ' + esc(p.name)), rows(M.list), '<p class="s">대부분의 두 사람에게 합과 충이 함께 나타남. 풀이의 결론에는 쓰지 않으며, 합이 되어 오행이 바뀐다고 보지 않음.</p>') + GLOSS() + AI + aiBox(p, 'match', A, o.id + '|' + K, B);
 }
 
 // ---------- AI ----------
@@ -216,7 +228,8 @@ async function runAI() {
   if (k === 'reading') { nm = '종합 사주'; data = packJ(P); }
   if (k === 'luck') { nm = '대운 10년'; data = { 원국: packJ(P), 대운: packL(P, a, '대운') }; }
   if (k === 'year') { nm = '연간 운세'; const l = x.chart.luck, n = C.luckAt(l, C.ipchun(+a)); data = { 원국: packJ(P), 대운: n >= 0 ? packL(P, l.list[n].gz, '대운') : '시작 전', 연운: packL(P, C.yearPillar(+a), '연운') }; }
-  if (k === 'match') { const Q = B.chart.pillars, M = R.pairJudge(P, Q); nm = '궁합'; const s = z => z.map(t => `${t.how} ${E[t.y]} ${t.lv}`); data = { 관계의종류: a.split('|')[1], 첫째: packJ(P), 둘째: packJ(Q), 일간관계: M.gan, 첫째가볼때: M.ab, 둘째가볼때: M.ba, 일지관계: M.ji, 첫째용신의채움: s(M.s1), 둘째용신의채움: s(M.s2) }; }
+  if (k === 'day') { nm = '오늘의 운세'; data = { 원국: packJ(P), 일진: packL(P, C.gz(C.dayIdx(C.dayNo(...a.split('-').map(Number)) * 1440)), '일진') }; }
+  if (k === 'match') { const Q = B.chart.pillars, M = R.pairJudge(P, Q); nm = `두 사람의 관계(${a.split('|')[1]})`; const s = z => z.map(t => `${t.how} ${E[t.y]} ${t.lv}`); data = { 관계의종류: a.split('|')[1], 첫째: packJ(P), 둘째: packJ(Q), 일간관계: M.gan, 첫째가볼때: M.ab, 둘째가볼때: M.ba, 일지관계: M.ji, 첫째용신의채움: s(M.s1), 둘째용신의채움: s(M.s2) }; }
   if (k === 'yi') { nm = '주역점'; data = x.pack; }
   if (k === 'heluo') { nm = '하락이수'; data = x.pack; }
   const id = aiId(p, k, x, a), step = s => { busy = s; const b = $('#aibusy'); if (b) b.textContent = s + '…'; };
@@ -248,12 +261,12 @@ function oracleView(id) {
   const r = DB.get(id); if (!r) return head('기록이 없음', '#/yi') + foot('yi');
   const c = R.castRead(r.v), b = w => w === '본괘' ? c.a : c.b, N = w => HX[b(w)][2];
   const pack = { 질문분야: r.field, 본괘: `${HX[c.a][1]}(${N('본괘')}) ${gist(c.a, 0)}`, 변효: c.mv.length ? c.mv.map(n => n + '효') : '없음', 지괘: c.n ? `${HX[c.b][1]}(${N('지괘')}) ${gist(c.b, 0)}` : '없음', 읽을구절: c.p.map(([w, n], i) => ({ 중심: i === 0, 자리: `${w} ${LN(b(w), n)}`, 원문: HX[b(w)][3][n], 뜻: gist(b(w), n) })) };
-  return `${head('주역점 결과', '#/yi', '', `${r.field} · ${esc(r.q)}`)}<div class="body"><div class="hexbox" style="--hw:112px">${hexcol(c.a, c.mv, '본괘')}${c.n ? ic('next', 30) + hexcol(c.b, c.mv, '지괘') : ''}</div>
-${sec(rows([['동전의 합(아래부터)', r.v.join(' · ')], ['변효', c.mv.length ? c.mv.map(n => n + '효').join(', ') : '없음'], ['읽을 구절', c.p.map(([w, n]) => `${w} ${N(w)}의 ${LN(b(w), n)}`).join('<br>')]]), `<p class="s">${RULE[c.n]}(주희의 규칙). 붉은 효가 변효임.</p>`)}
-${c.p[0][0] === '본괘' && c.p[0][1] === 0 ? '' : lineBox(c.a, 0, '본괘가 말하는 상황', [`본괘 ${N('본괘')}`, '괘사'])}
-${c.p.map(([w, n], i) => lineBox(b(w), n, `${w} ${LN(b(w), n)}${c.p.length > 1 ? (i ? ' · 함께 읽음' : ' · 중심') : ''}`, [`${w} ${N(w)}`, LN(b(w), n)])).join('')}
-${c.n && !c.p.some(([w, n]) => w === '지괘' && n === 0) ? lineBox(c.b, 0, '지괘가 말하는 방향', [`지괘 ${N('지괘')}`, '괘사']) : ''}
-${c.n > 1 && c.n < 6 ? sec(`<details><summary>나머지 변효</summary><div>${c.mv.filter(n => !c.p.some(([w, k]) => w === '본괘' && k === n)).map(n => `<p class="p"><b>${LN(c.a, n)}</b> ${esc(gist(c.a, n))}.</p>`).join('') || '<p class="s">위에서 모두 읽음</p>'}</div></details>`) : ''}
+  return `${head('주역점 결과', '#/yi', '', `${r.field} · ${esc(r.q)}`)}<div class="body"><div class="hexbox" style="--hw:112px">${hexcol(c.a, c.mv, '지금(본괘)')}${c.n ? ic('next', 30) + hexcol(c.b, c.mv, '바뀐 뒤(지괘)') : ''}</div>
+${c.p[0][0] === '본괘' && c.p[0][1] === 0 ? '' : lineBox(c.a, 0, '지금 상황', [`본괘 ${N('본괘')}`, '괘사'])}
+${c.p.map(([w, n], i) => lineBox(b(w), n, i ? '함께 새겨 볼 말' : '가장 중요한 말', [`${w} ${N(w)}`, LN(b(w), n)])).join('')}
+${c.n && !c.p.some(([w, n]) => w === '지괘' && n === 0) ? lineBox(c.b, 0, '앞으로 나아갈 방향', [`지괘 ${N('지괘')}`, '괘사']) : ''}
+${c.n > 1 && c.n < 6 ? sec(`<details><summary>나머지 구절</summary><div>${c.mv.filter(n => !c.p.some(([w, k]) => w === '본괘' && k === n)).map(n => `<p class="p"><b>${LN(c.a, n)}</b> ${esc(gist(c.a, n))}.</p>`).join('') || '<p class="s">위에서 모두 읽음</p>'}</div></details>`) : ''}
+${fold('이 구절을 고른 방법', rows([['동전의 합(아래부터)', r.v.join(' · ')], ['변효', c.mv.length ? c.mv.map(n => n + '효').join(', ') : '없음'], ['읽을 구절', c.p.map(([w, n]) => `${w} ${N(w)}의 ${LN(b(w), n)}`).join('<br>')]]), `<p class="s">${RULE[c.n]}(주희의 규칙). 붉은 효가 변효임.</p>`)}
 ${sec('<p class="p">괘는 결과를 예언하지 않으며, 지금 살필 점과 취할 태도를 생각하는 자료로 봅니다.</p>')}${AI}${aiBox({ id }, 'yi', { key: 'r', pack, chart: { pillars: r.v } })}${sec('<button class="btn red" data-act="delyi">이 기록 삭제</button>')}</div>${foot('yi')}`;
 }
 function heluoView(id) {
@@ -266,9 +279,9 @@ function heluoView(id) {
   const pack = { 방식: '통행본 하락이수, 참고용', 선천괘: `${HX[H.h][1]}(${HX[H.h][2]}) ${gist(H.h, 0)}`, 선천원당: `${LN(H.h, H.pos)} ${gist(H.h, H.pos)}`, 후천괘: `${HX[H.h2][1]}(${HX[H.h2][2]}) ${gist(H.h2, 0)}`, 후천원당: `${LN(H.h2, H.pos2)} ${gist(H.h2, H.pos2)}` };
   const num = (n, m, k, t) => { let v = n; while (v > m) v -= m; return `${n}${v < n ? ` − ${n - v} = ${v}` : ''} → ${k} → ${hj(t)}`; };
   return wrap(sec(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">${esc(p.name)}</b>${mini(rev(P))}</div>`, note('참고용', '전해지는 수 체계가 둘이며 대부분 다른 괘가 나옴. 통행본으로 계산했고 원전은 아직 대조하지 못함'), H.special ? note('유파에 따라 결과가 달라질 수 있음', H.special + '에 해당함') : '', `<div class="two">${hexcol(H.h, [H.pos], '선천괘', `원당 ${H.pos}효<br><span class="xs">1~${mid}세</span>`)}${hexcol(H.h2, [H.pos2], '후천괘', `원당 ${H.pos2}효<br><span class="xs">${mid + 1}세부터</span>`)}</div>`, '<p class="xs">나이는 세는나이. 붉은 효가 원당효임</p>')
-    + sec(h2('괘가 나온 계산'), rows([['천수', num(H.t, 25, H.tn, H.tt)], ['지수', num(H.d, 30, H.dn, H.dd)], H.five && ['나온 수가 5일 때', `${H.u} ${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'} 규칙`], ['위아래', `${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'}, ${(p.sex === 'm') === H.yang ? '천수' : '지수'} 괘가 위`], ['원당효', `${T.KN(H.hour)}시, ${H.day ? '양효' : '음효'}를 아래부터 셈`]]))
-    + lineBox(H.h, 0, `선천괘 ${HX[H.h][2]} · 전반생`, [`선천괘 ${HX[H.h][2]}`, '괘사']) + lineBox(H.h, H.pos, `선천 원당 ${LN(H.h, H.pos)}`, [`선천괘 ${HX[H.h][2]}`, `원당 ${LN(H.h, H.pos)}`]) + lineBox(H.h2, 0, `후천괘 ${HX[H.h2][2]} · 후반생`, [`후천괘 ${HX[H.h2][2]}`, '괘사']) + lineBox(H.h2, H.pos2, `후천 원당 ${LN(H.h2, H.pos2)}`, [`후천괘 ${HX[H.h2][2]}`, `원당 ${LN(H.h2, H.pos2)}`])
-    + sec(h2('시기 구분', '참고'), `<div class="ages">${H.run.map((q, n) => `<div class="${q.nm === '후천' ? 'l' : ''} ${n === now ? 'on' : ''}" style="flex:${q.to - q.from + 1}">${q.from}</div>`).join('')}</div>`, S ? `<p class="p">지금은 ${S.nm}괘 ${S.line}효, ${S.from}~${S.to}세 구간임. ${esc(gist(S.nm === '선천' ? H.h : H.h2, S.line))}.</p>` : '', '<p class="s">양효는 9년, 음효는 6년을 맡음. 사주의 대운과 나이 구분이 다르며, 원전 대조 전이라 참고로만 표시함.</p>') + AI + aiBox({ id: p.id }, 'heluo', { key: x.key, pack, chart: { pillars: P } }));
+    + lineBox(H.h, 0, `${mid}세까지의 바탕`, [`선천괘 ${HX[H.h][2]}`, '괘사']) + lineBox(H.h, H.pos, `${mid}세까지 새길 말`, [`선천괘 ${HX[H.h][2]}`, `원당 ${LN(H.h, H.pos)}`]) + lineBox(H.h2, 0, `${mid + 1}세부터의 바탕`, [`후천괘 ${HX[H.h2][2]}`, '괘사']) + lineBox(H.h2, H.pos2, `${mid + 1}세부터 새길 말`, [`후천괘 ${HX[H.h2][2]}`, `원당 ${LN(H.h2, H.pos2)}`])
+    + sec(h2('지금 지나는 시기', '참고'), `<div class="ages">${H.run.map((q, n) => `<div class="${q.nm === '후천' ? 'l' : ''} ${n === now ? 'on' : ''}" style="flex:${q.to - q.from + 1}">${q.from}</div>`).join('')}</div>`, S ? `<p class="p">지금은 ${S.from}세부터 ${S.to}세까지의 시기로 봅니다. ${esc(gist(S.nm === '선천' ? H.h : H.h2, S.line))}.</p>${chips([`${S.nm}괘 ${S.line}효`])}` : '', '<p class="s">6년이나 9년씩 나누어 봄. 사주의 대운과 나이 구분이 다르며, 원전 대조 전이라 참고로만 표시함.</p>')
+    + fold('괘가 나온 계산', rows([['천수', num(H.t, 25, H.tn, H.tt)], ['지수', num(H.d, 30, H.dn, H.dd)], H.five && ['나온 수가 5일 때', `${H.u} ${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'} 규칙`], ['위아래', `${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'}, ${(p.sex === 'm') === H.yang ? '천수' : '지수'} 괘가 위`], ['원당효', `${T.KN(H.hour)}시, ${H.day ? '양효' : '음효'}를 아래부터 셈`]])) + AI + aiBox({ id: p.id }, 'heluo', { key: x.key, pack, chart: { pillars: P } }));
 }
 
 // ---------- 자료 ----------
@@ -370,13 +383,14 @@ function render(keep) {
     const p = DB.get(b), r = calc(p), i = chosen(p, r); cur = b; if (c !== 'luck') luckSel = null;
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
-    else { const v = { chart: chartView, reading: readingView, luck: luckView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
+    else { const v = { chart: chartView, reading: readingView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
   } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
   app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0;
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
 addEventListener('hashchange', () => { render(); if (DB.S?.dirty.length) auto(); });
 const upd = (s, h) => { const e = $(s); if (e) e.innerHTML = h; };
 const lists = () => document.querySelectorAll('.rowsbox').forEach(e => { e.innerHTML = listRows(); });

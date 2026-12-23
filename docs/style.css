@@ -95,3 +95,8 @@ details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}det
 .box b{white-space:nowrap}
 button,a,label,input{touch-action:manipulation}
 .f input.bad,.seg.bad{border-color:#B02A25;box-shadow:0 0 0 2px #B02A25}
+.seg.wrap{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+.grade.light div::before{background:var(--line)}.grade.light .on::before{background:#F0BE3C}
+details>div{min-width:0}
+.ynav svg{flex:none}
+.year.e2,.year.e3{color:var(--ink)}
