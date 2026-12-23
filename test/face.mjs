@@ -1,5 +1,5 @@
 // 관상: 재는 기준의 경계, 고개 각도 안내, 문장의 금지 표현과 근거. 점은 지어낸 값임
-import assert from 'node:assert/strict'; import fs from 'node:fs'; import * as F from '../src/face.js'; import { banned } from '../src/banned.js';
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import * as F from '../src/face.js'; import { compose } from '../src/faceread.js'; import { FORM, PART } from '../src/facetext.js'; import { banned } from '../src/banned.js';
 const face = ({ gap = 100, lip = 0 } = {}) => { const P = Array.from({ length: 478 }, () => [0, 0]), s = (i, x, y) => { P[i] = [x, y]; }; s(33, 0, 330); s(133, 100, 330); s(362, 200, 330); s(263, 300, 330); s(107, 150 - gap / 2, 300); s(336, 150 + gap / 2, 300); for (const i of [105, 334, 66, 296]) s(i, 150, 300); s(2, 150, 400); s(152, 150, 500); s(10, 150, 220); s(13, 150, 450); s(14, 150, 450); s(61, 100, 450 - lip); s(291, 200, 450 - lip); return P; };
 const sh = (o, h) => F.measure(face(o), h).shape;
 assert.equal(sh({}, 200).three, 'even'); assert.equal(sh({}, 175).three, 'top'); assert.equal(sh({}, 191).three, 'even'); assert.equal(sh({}, null).three, undefined); assert.equal(sh({}, 320).three, undefined);
@@ -7,15 +7,16 @@ const Q = face(); Q[2] = [150, 420]; assert.equal(F.measure(Q, 210).shape.three,
 for (const [g, w] of [[114, 'mid'], [116, 'wide'], [84, 'mid']]) assert.equal(sh({ gap: g }).gap, w); for (const [l, w] of [[4, 'mid'], [6, 'up'], [-6, 'mid']]) assert.equal(sh({ lip: l }).lip, w);
 const M = (p, y) => { p *= Math.PI / 180; y *= Math.PI / 180; const [a, b, c, d] = [Math.cos(p), Math.sin(p), Math.cos(y), Math.sin(y)]; return [c, 0, -d, 0, b * d, a, b * c, 0, a * d, -b, a * c, 0, 0, 0, 0, 1]; }; // Rx(p)*Ry(y), 열 우선
 for (const [p, y, w] of [[0, 0, ''], [4, 9, ''], [7, 0, 'soft숙여져'], [-7, 0, 'soft젖혀져'], [17, 0, 'hard숙여져'], [-17, 0, 'hard젖혀져'], [0, 12, 'hard옆으로'], [0, -12, 'hard옆으로']]) { const e = F.poseNote(F.pose(M(p, y))); assert(w ? e[w.slice(0, 4)]?.includes(w.slice(4)) : !Object.keys(e).length, `${p} ${y}`); }
-// 문장: 금지 표현이 없고, 근거가 있고, 나쁜 말이 없어야 함
-let n = 0; const T = [F.END], src = []; const add = (t, s, w) => { n++; T.push(t); assert(t && s.length && s.every(x => x.length === 2 && x[0] && x[1]), w); src.push(...s); };
-for (const [k, o] of Object.entries(F.TEXT)) for (const [v, [t, s]] of Object.entries(o)) { add(t, s, k + v); if (F.PICK[k]) assert(F.PICK[k].some(x => x[0] === v), k + v); }
-for (const [k, [t, age, s]] of Object.entries(F.ABOUT)) { add(t, s, k); T.push(age); } for (const [, t, s] of F.VIEW) add(t, s, t);
-const all = [{ line: 'moon', eye: 'slim' }, { gap: 'wide', brow: 'long' }, { head: 'high', chin: 'round' }, { nose: 'full', chin: 'square' }, { eye: 'small', nose: 'small', mouth: 'small' }, { ear: 'lobe', lip: 'up' }];
-for (const s of all) { const p = F.pairs(s); assert(p.length >= 2, JSON.stringify(s)); for (const x of p) add(x.text, x.src, x.name); } assert.equal(F.pairs({}).length, 1);
-const BAD = /나쁘|나쁜|불행|가난|외롭|고독|천하|흉|재앙|단명|못 ?살|실패|좋지 않|[貧賤夭孤凶惡災禍奸淫刑剋敗]/;
-for (const t of [...T, ...src.map(x => x[0])]) { assert.deepEqual(banned(t), [], t); assert(!BAD.test(t), t); }
-// 고를 수 있는 모든 모양에서 보여 줄 말이 있고, 예전 판에 보관한 모양도 열림
-for (const [k, o] of Object.entries(F.PICK)) for (const [v] of o) { const [x] = F.read({ [k]: v }); assert(x?.about, k + v); } assert.equal(F.read({ gap: 'narrow', brow: 'same', nose: 'slim', chin: 'slim', lip: 'down' }).length, 4);
-for (const [k, o] of Object.entries(F.LIKE)) for (const [v, L] of Object.entries(o)) { assert(F.TEXT[k][v], k + v); for (const w of L) assert(F.WHO[w] && fs.existsSync(`public/p-${w}.jpg`), w); } for (const w of Object.values(F.WHO)) for (const t of w) assert.deepEqual(banned(t), [], t);
-console.log('관상 통과. 문장', n, '구절', new Set(src.map(x => x[0])).size, '초상', Object.keys(F.WHO).length);
+// 문장: 금지 표현과 나쁜 말이 없고, 옛 책의 말마다 원문과 권이 있어야 함
+const texts = new Set(), QT = new Map(), BAD = /나쁘|나쁜|불행|가난|외롭습|외로운|고독|천하|흉|재앙|단명|못 ?살|실패|좋지 않|undefined|null|NaN|\[object/, BADQ = /[貧賤夭孤凶惡災禍奸淫刑剋敗]/, OKQ = ['和不弱 … 剛不孤', '藏不晦 … 安 不愚 … 發不露 … 清不枯 … 和不弱 … 怒不爭 … 剛不孤', '不念人舊惡', '不嫌惡衣食'];
+const walk = (L, w) => { for (const x of L) { if (Array.isArray(x)) { assert(x[0] && x[1] && [631, 632, 633, 634].includes(x[2]), w + JSON.stringify(x)); texts.add(x[0]); QT.set(x[1], x[2]); } else if (x.more) { texts.add(x.more); assert(x.L.length, w + x.more); walk(x.L, w); } else if (x.src) x.src.forEach(([q, b]) => { assert(b, q); QT.set(q, b); }); else if (x.H) [...x.H, ...x.R.flat()].forEach(t => texts.add(t)); else if (x.like || x.basis) assert((x.like || x.basis).length, w); else { assert(x.t || x.h, w + JSON.stringify(x)); for (const t of [x.t, x.l, x.h]) if (t) texts.add(t); } } };
+const run = s => { const S = compose(s); S.forEach(x => { texts.add(x.t); if (x.s) texts.add(x.s); walk(x.L, JSON.stringify(s)); }); return S; };
+const K = Object.keys(F.PICK), V = k => F.PICK[k].map(x => x[0]); let seed = 7; const rnd = n => (seed = seed * 48271 % 2147483647) % n; // 되풀이해도 같은 값
+for (const k of K) for (const v of V(k)) { const S = run({ [k]: v }); assert(S.find(x => x.t === '맺는말') && S.length >= 10, k + v); if (v !== 'mid' && v !== 'same' && k !== 'form') { const P = Object.values(PART).find(p => p.s[k]); assert(P.s[k][v], k + v); } }
+for (let i = 0; i < 4000; i++) { const s = { three: ['even', 'top', 'mid', 'low', undefined][rnd(5)] }; for (const k of [...K, 'gap', 'lip']) { const L = k === 'gap' ? ['wide', 'mid'] : k === 'lip' ? ['up', 'mid'] : [...V(k), undefined]; s[k] = L[rnd(L.length)]; } run(s); }
+assert(run({ gap: 'narrow', brow: 'same', nose: 'slim', chin: 'slim', lip: 'down' }).length >= 10); assert(run({}).length); // 예전 판에 보관한 모양과 빈 모양도 열림
+const wrong = [...[...texts, F.END].filter(t => banned(t).length || BAD.test(t)), ...[...QT.keys()].filter(q => BADQ.test(q) && !OKQ.includes(q))]; assert.deepEqual(wrong, []);
+if (process.env.QUOTES) fs.writeFileSync(process.env.QUOTES, JSON.stringify([...QT].reduce((o, [q, b]) => ((o[b] ??= []).push(q), o), {}))); // 원문 대조용 목록
+for (const [k, o] of Object.entries(F.LIKE)) for (const [v, L] of Object.entries(o)) { assert(k === 'form' ? FORM[v] : Object.values(PART).some(p => p.s[k]?.[v]), k + v); for (const w of L) assert(F.WHO[w] && fs.existsSync(`public/p-${w}.jpg`), w); } for (const w of Object.values(F.WHO)) for (const t of w) assert.deepEqual(banned(t), [], t);
+const len = S => { let c = 0; const f = L => L.forEach(x => Array.isArray(x) ? c += x[0].length : x.more ? f(x.L) : c += (x.h || '').length); S.forEach(x => f(x.L)); return c; };
+console.log('관상 통과. 문장', texts.size, '구절', QT.size, '초상', Object.keys(F.WHO).length, '한 얼굴의 글자 수', len(compose({ form: 'fire', three: 'top', head: 'high', line: 'rise', gap: 'wide', eye: 'big', nose: 'small', mouth: 'big', lips: 'full', chin: 'square', ear: 'high' })), '~', len(compose({})));

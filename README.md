@@ -11,7 +11,7 @@
 - 음양력 표: korean_lunar_calendar
 - 시·군·구 경도: 통계청 행정구역 경계(2018), southkorea/southkorea-maps
 - 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고 어찬주역절중 무영전본 효사(yigua.art)와 대조함. 우리말 뜻은 AI가 새로 씀
-- 관상 구절: 흠정고금도서집성 예술전 제631~634권의 신상전편(중국어 위키문헌 전사본). 옛 초상: PORTRAITS.md
+- 관상 구절: 흠정고금도서집성 예술전 제631~634권의 신상전편(중국어 위키문헌 전사본). 풀이 문장은 src/facetext.js와 src/facewhy.js, 엮는 규칙은 src/faceread.js. 옛 초상: PORTRAITS.md
 - 손금 풀이의 근거: Cheiro, Palmistry for All(1916), Leo Markun, What You Should Know About Palmistry(1927), 프로젝트 구텐베르크
 - 얼굴·손 찾기: MediaPipe Tasks Vision 0.10.21(Google, Apache License 2.0). 모델은 구글의 공식 주소에서 기기가 직접 받음
 - 한자 글꼴: Noto Serif KR(SIL Open Font License 1.1)

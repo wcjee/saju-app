@@ -1,5 +1,6 @@
 // 관상 화면. ui.js의 공통 부품을 받아 씀
 import * as F from './face.js';
+import { compose } from './faceread.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
 export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto }) {
@@ -73,16 +74,20 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
     return k === 'gap' ? `눈썹 사이는 눈 길이의 ${v.gap.toFixed(2)}배` : k === 'lip' ? v.lip > .05 ? `입꼬리는 입술 가운데보다 입 너비의 ${(v.lip * 100).toFixed(1)}% 위` : '' : '';
   }
   const BAND = { three: '세 구간이 모두 30~36%이면 고른 편', gap: '눈 길이의 1.15배를 넘으면 넓은 편', lip: '입 너비의 5%를 넘게 올라가면 올라간 편' };
-  const why = L => `<details><summary>근거</summary><div>${L.map(t => `<p class="s">${t}</p>`).join('')}</div></details>`;
   const portrait = k => { const [n, job, when] = F.WHO[k]; return `<figure class="like"><img src="p-${k}.jpg" alt="${n}의 초상" width="240" height="288" loading="lazy"><figcaption><b>${n}</b>${job}<small>${when}</small></figcaption></figure>`; };
-  const basis = (k, shape, val) => k in BAND ? `${measured(k, val) ? '잰 값: ' + measured(k, val) + '. ' : ''}나누는 기준: ${BAND[k]}(앱의 제안값)` : (o => o ? '고른 모양: ' + o[1] : '')(F.PICK[k].find(o => o[0] === shape[k]));
+  const basis = (k, shape, val) => k in BAND ? `${measured(k, val) ? '잰 값: ' + measured(k, val) + '. ' : ''}나누는 기준: ${BAND[k]}(앱의 제안값)` : (o => o ? `고른 모양: ${F.NAME[k]} ${o[1]}` : '')(F.PICK[k].find(o => o[0] === shape[k]));
+  /** 종합 풀이의 글 목록을 화면으로. 굵은 선이 있는 글이 옛 책의 말, 나머지는 해설 */
+  const show1 = (L, shape, val) => L.map(x => Array.isArray(x) ? `<blockquote class="old">${x[0]}<small>${F.cite([x[1], x[2]])}</small></blockquote>`
+    : x.t ? `<h3>${x.t}</h3>` : x.h ? `<p class="p">${x.l ? `<b class="lb">${x.l}</b>` : ''}${x.h}</p>`
+    : x.H ? `<div class="wide"><table><thead><tr>${x.H.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${x.R.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    : x.like ? `<div class="angle"><b>비슷한 모양의 옛 초상</b><div class="likes">${x.like.map(portrait).join('')}</div></div>`
+    : x.src ? x.src.map(s => `<p class="s">${F.cite(s)}</p>`).join('') : x.basis ? x.basis.map(k => basis(k, shape, val)).filter(Boolean).map(t => `<p class="s">${t}</p>`).join('')
+    : x.more ? `<details><summary>${x.more}</summary><div>${show1(x.L, shape, val)}</div></details>` : '').join('');
   function items(shape, val) {
-    const L = F.read(shape), W = [...new Set(L.flatMap(x => x.like))];
-    return L.map(x => sec(h2(x.name), x.text ? `<p class="p">${x.text}</p>` : '', x.about ? `<p class="angle"><b>옛 이름과 자리</b>${x.about}</p>` : '', x.age ? `<p class="angle"><b>이어 본 나이</b>옛 책에서 이 자리와 이어 본 나이는 ${x.age}입니다.</p>` : '',
-      x.like.length ? `<div class="angle"><b>비슷한 모양의 옛 초상</b><div class="likes">${x.like.map(portrait).join('')}</div></div>` : '', why([basis(x.k, shape, val), ...x.src.map(F.cite)].filter(Boolean)))).join('')
-      + '<div class="gap"></div>' + F.pairs(shape).map((x, i) => sec(i ? '' : h2('부위끼리의 어울림'), `<p class="p"><b>${x.name}</b><br>${x.text}</p>`, why(x.src.map(F.cite)))).join('')
-      + '<div class="gap"></div>' + F.VIEW.map(([n, t, s], i) => sec(i ? '' : h2('다른 눈으로 보기'), `<p class="p"><b>${n}</b><br>${t}</p>`, why(s.map(F.cite)))).join('')
-      + (W.length ? sec(`<p class="s">옛 초상은 모양을 알아보기 쉽게 곁들인 예이며, 그 인물과 닮았거나 그 인물처럼 된다는 뜻이 아님. 얼굴 둘레만 잘라 씀. 출처: ${[...new Set(W.map(k => F.WHO[k][3]))].join(', ')}</p>`) : '');
+    const L = compose(shape), W = [...new Set(Object.keys(F.LIKE).flatMap(k => F.LIKE[k][shape[k]] || []))], open = L.filter(x => !x.fold);
+    return `<div class="reading">${sec('<p class="s">굵은 선이 있는 글은 옛 책의 말이고, 나머지는 그 뜻을 AI가 이어 쓴 해설임.</p>', `<details><summary>차례</summary><div class="toc">${open.map(x => `<button data-act="fgo" data-v="${L.indexOf(x)}">${x.t}</button>`).join('')}</div></details>`)}`
+      + L.map((x, i) => x.fold ? `<section class="sec fold"><details><summary>${x.t}</summary><div>${show1(x.L, shape, val)}</div></details></section>` : `<section class="sec" id="fr${i}">${h2(x.t, x.s)}${show1(x.L, shape, val)}</section>`).join('')
+      + (W.length ? sec(`<p class="s">옛 초상은 모양을 알아보기 쉽게 곁들인 예이며, 그 인물과 닮았거나 그 인물처럼 된다는 뜻이 아님. 얼굴 둘레만 잘라 씀. 출처: ${[...new Set(W.map(k => F.WHO[k][3]))].join(', ')}</p>`) : '') + '</div>';
   }
   function result() {
     if (!st.res) return st.view ? edit() : home();
@@ -122,7 +127,7 @@ ${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 �
       ffile: () => $('.page #ffilef').click(), fcamoff: () => { stopLive(); render(true); },
       fshot: async () => { const v = $('.page #fv'); if (!v?.videoWidth) return toast('카메라가 켜지는 중임'); const b = await createImageBitmap(v); stopLive(); await take(b); },
       fread: () => { if (st.hair == null && !st.hide) { $('.page #fh')?.scrollIntoView({ block: 'center' }); return toast('노란 머리선을 먼저 맞추거나, 보이지 않음을 골라야 함'); } const m = F.measure(st.pts, st.hide ? null : st.hair); st.res = { shape: { ...m.shape, ...st.pick }, value: m.value }; st.saved = null; location.hash = '#/face/read'; },
-      fsave: save, fshow: () => show(photo.id),
+      fgo: d => $('.page #fr' + d.v)?.scrollIntoView({ block: 'start' }), fsave: save, fshow: () => show(photo.id),
       fdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm('사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김')) return; await connect(); await G.trashPhoto(r.file); await DB.remove(id); location.hash = '#/face'; auto(); },
     },
     pick: (k, v, b) => { st.pick[k] = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
