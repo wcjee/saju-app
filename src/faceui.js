@@ -49,7 +49,7 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
     if (!st.view) return home();
     return `${head('모양 고르기', '#/face', '', esc(nameOf(st.who)))}<div class="body">${st.warn ? sec(note('세 구간과 입꼬리는 다르게 나올 수 있음', st.warn), '<a class="btn soft" href="#/face">다른 사진 쓰기</a>') : ''}${sec(h2('머리선 맞추기'), `<div class="facebox" style="aspect-ratio:${st.view.width}/${st.view.height}"><canvas id="fc" class="face" role="img" aria-label="고른 사진"></canvas>${st.hide ? '' : '<div class="hairline" id="fh" role="slider" tabindex="0" aria-label="머리선 높이" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><span>머리선</span></div>'}</div>`,
       `<p class="s">노란 선의 손잡이를 끌어 머리카락이 시작되는 곳에 맞춤. 흰 선은 눈썹, 코밑, 턱끝임.</p>`, `<label class="chk"><input type="checkbox" data-face="hide" ${st.hide ? 'checked' : ''}><span>앞머리나 모자에 가려 보이지 않음<small>얼굴의 세 구간은 풀이하지 않음</small></span></label>`)}
-<div class="gap"></div>${sec(h2('모양 고르기', '모르면 비워 둠'), ...Object.entries(F.PICK).map(([k, o]) => `<div class="f"><div class="l">${F.NAME[k]}${k === 'nose' ? '끝' : ''}</div>${seg('fp.' + k, o, st.pick[k])}</div>`), '<button class="btn" data-act="fread">풀이 보기</button>')}</div>${foot('face')}`;
+<div class="gap"></div>${sec(h2('모양 고르기', '모르면 비워 둠'), ...Object.entries(F.PICK).map(([k, o]) => `<div class="f"><div class="l">${F.NAME[k]}</div>${seg('fp.' + k, o, st.pick[k])}</div>`), '<button class="btn" data-act="fread">풀이 보기</button>')}</div>${foot('face')}`;
   }
   function draw() {
     const c = $('.page #fc'); if (c && st.view) {
@@ -70,10 +70,20 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   const pct = x => Math.round(x * 100) + '%';
   function measured(k, v) { // 잰 값을 쉬운 말로
     if (!v) return ''; if (k === 'three' && v.three) return `이마 ${pct(v.three[0])}, 코 ${pct(v.three[1])}, 턱 ${pct(v.three[2])}`;
-    return k === 'gap' ? `눈썹 사이는 눈 길이의 ${v.gap.toFixed(2)}배` : k === 'lip' ? `입꼬리는 입술 가운데보다 입 너비의 ${Math.abs(v.lip * 100).toFixed(1)}% ${v.lip >= 0 ? '위' : '아래'}` : '';
+    return k === 'gap' ? `눈썹 사이는 눈 길이의 ${v.gap.toFixed(2)}배` : k === 'lip' ? v.lip > .05 ? `입꼬리는 입술 가운데보다 입 너비의 ${(v.lip * 100).toFixed(1)}% 위` : '' : '';
   }
-  const BAND = { three: '세 구간이 모두 30~36%이면 고른 편', gap: '1.15배를 넘으면 넓은 편, 0.85배보다 작으면 좁은 편', lip: '5%를 넘게 올라가거나 내려가면 표시함' };
-  const items = (shape, val) => F.read(shape).map(x => sec(h2(x.name), `<p class="p">${x.text}</p>`, `<details><summary>근거</summary><div>${[x.k in BAND ? `${measured(x.k, val) ? '잰 값: ' + measured(x.k, val) + '. ' : ''}나누는 기준: ${BAND[x.k]}(앱의 제안값)` : `고른 모양: ${F.PICK[x.k].find(o => o[0] === shape[x.k])[1]}`, ...x.src.map(([q, b]) => `${b}: ${q}`)].map(t => `<p class="s">${t}</p>`).join('')}</div></details>`)).join('');
+  const BAND = { three: '세 구간이 모두 30~36%이면 고른 편', gap: '눈 길이의 1.15배를 넘으면 넓은 편', lip: '입 너비의 5%를 넘게 올라가면 올라간 편' };
+  const why = L => `<details><summary>근거</summary><div>${L.map(t => `<p class="s">${t}</p>`).join('')}</div></details>`;
+  const portrait = k => { const [n, job, when] = F.WHO[k]; return `<figure class="like"><img src="p-${k}.jpg" alt="${n}의 초상" width="240" height="288" loading="lazy"><figcaption><b>${n}</b>${job}<small>${when}</small></figcaption></figure>`; };
+  const basis = (k, shape, val) => k in BAND ? `${measured(k, val) ? '잰 값: ' + measured(k, val) + '. ' : ''}나누는 기준: ${BAND[k]}(앱의 제안값)` : (o => o ? '고른 모양: ' + o[1] : '')(F.PICK[k].find(o => o[0] === shape[k]));
+  function items(shape, val) {
+    const L = F.read(shape), W = [...new Set(L.flatMap(x => x.like))];
+    return L.map(x => sec(h2(x.name), x.text ? `<p class="p">${x.text}</p>` : '', x.about ? `<p class="angle"><b>옛 이름과 자리</b>${x.about}</p>` : '', x.age ? `<p class="angle"><b>이어 본 나이</b>옛 책에서 이 자리와 이어 본 나이는 ${x.age}입니다.</p>` : '',
+      x.like.length ? `<div class="angle"><b>비슷한 모양의 옛 초상</b><div class="likes">${x.like.map(portrait).join('')}</div></div>` : '', why([basis(x.k, shape, val), ...x.src.map(F.cite)].filter(Boolean)))).join('')
+      + '<div class="gap"></div>' + F.pairs(shape).map((x, i) => sec(i ? '' : h2('부위끼리의 어울림'), `<p class="p"><b>${x.name}</b><br>${x.text}</p>`, why(x.src.map(F.cite)))).join('')
+      + '<div class="gap"></div>' + F.VIEW.map(([n, t, s], i) => sec(i ? '' : h2('다른 눈으로 보기'), `<p class="p"><b>${n}</b><br>${t}</p>`, why(s.map(F.cite)))).join('')
+      + (W.length ? sec(`<p class="s">옛 초상은 모양을 알아보기 쉽게 곁들인 예이며, 그 인물과 닮았거나 그 인물처럼 된다는 뜻이 아님. 얼굴 둘레만 잘라 씀. 출처: ${[...new Set(W.map(k => F.WHO[k][3]))].join(', ')}</p>`) : '');
+  }
   function result() {
     if (!st.res) return st.view ? edit() : home();
     return `${head('관상 풀이', '#/face/new', '', esc(nameOf(st.who)))}<div class="body">${sec('<canvas id="fc" class="face" data-plain role="img" aria-label="고른 사진"></canvas>', st.warn ? '<p class="s">고개가 기울어진 사진이라 세 구간과 입꼬리는 다르게 나올 수 있음.</p>' : '')}${items(st.res.shape, st.res.value)}${END}

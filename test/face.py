@@ -27,7 +27,7 @@ with sync_playwright() as p:
         c.route('**/*',lambda r:(ext.append(r.request.url),r.abort()) if not r.request.url.startswith(U.rsplit('/',2)[0]) else r.continue_())
         c.route('https://accounts.google.com/gsi/client',lambda r:r.fulfill(status=200,content_type='text/javascript',body=GIS)); c.route('https://www.googleapis.com/**',drive)
         got=[]; c.route('https://storage.googleapis.com/**',lambda r:(got.append((r.request.method,r.request.post_data)),r.fulfill(status=200,headers={'access-control-allow-origin':'*'},body=open(MODEL,'rb').read())))
-        g=c.new_page(); g.on('pageerror',lambda e:er.append(str(e))); g.on('console',lambda x:er.append(x.text) if x.type=='error' and '404' not in x.text else None); g.on('dialog',lambda d:d.accept()); P=lambda s:g.locator('.page '+s)
+        g=c.new_page(); g.on('pageerror',lambda e:er.append(str(e))); g.on('console',lambda x:er.append(x.text) if x.type=='error' and '404' not in x.text else None); g.on('dialog',lambda d:d.accept()); P=lambda s,**k:g.locator('.page '+s,**k)
         def go(h): g.evaluate(f"location.hash='{h}'"); g.wait_for_timeout(200)
         def look(t):
             w=g.evaluate("[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page *')].filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!='inline').map(e=>e.className+':'+e.innerText.slice(0,20))]"); ok(w[0]<=0 and len(w)==1,f'{nm} {t} 가로 넘침 없음 {w}')
@@ -47,8 +47,8 @@ with sync_playwright() as p:
         if nm=='휴대폰': d=c.new_cdp_session(g); [d.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[] if t=='touchEnd' else [{'x':X,'y':Y+dy}]}) for t,dy in [('touchStart',0),('touchMove',-12),('touchMove',-25),('touchEnd',0)]]
         else: g.mouse.move(X,Y); g.mouse.down(); g.mouse.move(X,Y-25,steps=4); g.mouse.up()
         a1=float(P('#fh').get_attribute('aria-valuenow')); ok(a1<a0,f'머리선 끌기 {a0} → {a1}'); P('#fh').focus(); g.keyboard.press('ArrowDown')
-        for k,v in dict(brow='long',eye='big',nose='mid',chin='round').items(): P(f'[data-seg="fp.{k}"][data-v={v}]').click()
-        P('[data-act=fread]').click(); g.wait_for_timeout(300); T=P('.body').inner_text(); ok('세 구간' in T and '눈썹이 눈보다 긴' in T and 'AI가 작성한' in T and '입\n' not in T.split('사진 보관')[0].replace('입꼬리',''),'풀이가 나오고 고르지 않은 부위는 빠짐'); look('풀이')
+        for k,v in dict(form='square',brow='long',line='rise',eye='big',nose='mid',cheek='high',lips='even',chin='round',ear='lobe').items(): P(f'[data-seg="fp.{k}"][data-v={v}]').click()
+        P('[data-act=fread]').click(); g.wait_for_timeout(300); T=P('.body').inner_text(); ok('세 구간' in T and '눈썹이 눈보다 긴' in T and '옛 이름과 자리' in T and '부위끼리의 어울림' in T and '다른 눈으로 보기' in T and '풀이하지 않' not in T and 'AI가 작성한' in T and P('h2',has_text=re.compile('^입$')).count()==0,'풀이가 나오고 고르지 않은 부위는 빠짐'); ok(P('.like img').count()>=6 and g.evaluate("async()=>{for(const i of document.querySelectorAll('.page .like img')){i.loading='eager';await i.decode()}return [...document.querySelectorAll('.page .like img')].every(i=>i.naturalWidth==240)}"),'옛 초상이 보임'); look('풀이')
         for e in P('details').all(): e.evaluate('e=>e.open=true')
         look('풀이_근거'); ok(not [z for z in ext if 'accounts.google' not in z],f'사진을 살피는 동안 밖으로 나간 요청 없음 {ext}'); ok(got==[('GET',None)],'모델은 한 번만 받고 아무것도 보내지 않음'); ok(not F,'보관을 누르기 전에는 저장하지 않음')
         g.evaluate('__pop=1'); P('[data-act=fsave]').click(); g.wait_for_timeout(600); ok('먼저 연결' in g.inner_text('#toast') and P('[data-act=fsave]').count()==1,'구글 창이 막히면 안내하고 풀이는 남음'); g.evaluate('__pop=0')

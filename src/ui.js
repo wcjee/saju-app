@@ -26,7 +26,7 @@ const rows = r => `<div class="rows">${r.filter(Boolean).map(([a, b]) => `<div><
 const note = (t, b = '') => `<div class="note">${ic('warn')}<div><b>${t}</b>${b ? '<br>' + b : ''}</div></div>`;
 const chips = a => `<div class="chips"><i>근거</i>${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
 const tag = v => `<span class="tag t${['도움', '부담', '중립'].indexOf(v)}">${v}</span>`;
-const seg = (name, opts, on) => `<div class="seg ${name === 'kind' ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
+const seg = (name, opts, on) => `<div class="seg ${name === 'kind' || opts.length > 3 && name.startsWith('fp.') ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
