@@ -1,14 +1,19 @@
 // 관상 화면. ui.js의 공통 부품을 받아 씀
 import * as F from './face.js';
 import { compose } from './faceread.js';
+import { make as makeShoot } from './shoot.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
+/** 긴 쪽을 n 화소 이하로 줄임. 다시 그리면서 촬영 위치 같은 딸린 정보가 빠짐 */
+export function small(b, n) {
+  const k = Math.min(1, n / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
+  cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height); b.close?.(); return cv;
+}
 export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto }) {
   const fresh = () => ({ cv: null, pts: null, view: null, hair: null, hide: false, pick: {}, who: '', res: null, saved: null, warn: '', busy: '' });
-  let st = fresh(), live = null, photo = { id: null, bmp: null, wait: false, dir: null };
-  const stopLive = () => { live?.getTracks().forEach(t => t.stop()); live = null; };
-  const clear = () => { stopLive(); st = fresh(); photo = { id: null, bmp: null, wait: false, dir: null }; };
-  const cam = !matchMedia('(pointer:coarse)').matches && !!navigator.mediaDevices?.getUserMedia; // PC는 카메라 화면을 앱 안에 띄움
+  let st = fresh(), photo = { id: null, bmp: null, wait: false, dir: null };
+  const clear = () => { shoot.clear(); st = fresh(); photo = { id: null, bmp: null, wait: false, dir: null }; };
+  const shoot = makeShoot({ $, render, toast, p: 'f', tab: 'face', name: '얼굴을', size: { width: { ideal: 1280 }, height: { ideal: 960 } }, load: F.load, work });
   const nameOf = w => w ? DB.get(w)?.name || '삭제한 인물' : '인물 정하지 않음';
   const day = t => new Date(t).toLocaleDateString('ko-KR');
   const whoSel = () => `<div class="f"><label for="fw">인물(고르지 않아도 됨)</label><select id="fw" data-face="who"><option value="">고르지 않음</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.name)} (${esc(p.rel)})</option>`).join('')}</select></div>`;
@@ -21,21 +26,13 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
   function home() {
     const L = DB.list('face').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('face'), note('재미로 보는 풀이입니다', '얼굴로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
-      live ? '<video id="fv" class="face" autoplay playsinline muted></video><button class="btn" data-act="fshot">찍기</button><button class="btn soft" data-act="fcamoff">그만두기</button>'
-        : st.busy ? `<div class="box" role="status">${st.busy}</div>` : `<button class="btn" data-act="fcam">사진 찍기</button><button class="btn line" data-act="ffile">사진 고르기</button>`,
-      '<input type="file" id="fcamf" data-face="file" accept="image/*" capture="environment" hidden><input type="file" id="ffilef" data-face="file" accept="image/*" hidden>',
+      shoot.html('사진 찍기'),
       '<p class="s">안경을 벗고 앞머리를 올린 뒤, 입을 다물고 정면을 보고 찍음. 사진은 이 기기 안에서만 살피며 밖으로 보내지 않음. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
 ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/face/${r.id}"><div><b>${esc(nameOf(r.who))}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
   }
-  async function take(src) { // src: 파일 또는 비디오
-    const s = st = { ...fresh(), who: st.who, busy: '사진을 살피는 중. 처음 한 번은 부품 약 13MB를 받으므로 시간이 걸림' }; render(true);
-    try {
-      let b; try { b = src instanceof Blob ? await createImageBitmap(src) : src; } catch { throw new Error('이 사진 형식은 열 수 없음. JPG 사진을 골라야 함'); }
-      const k = Math.min(1, 1280 / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
-      cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height); b.close?.(); // 다시 그리면서 촬영 위치 같은 딸린 정보가 빠짐
-      await new Promise(r => setTimeout(r, 30)); const { P, warn } = await F.detect(cv); if (st !== s) return;
-      Object.assign(s, upright(cv, P), { cv, warn, busy: '' }); location.hash = '#/face/new';
-    } catch (e) { if (st !== s) return; st = { ...fresh(), who: s.who }; render(true); toast(e.message); }
+  /** 사진에서 얼굴을 찾아 모양을 고르는 화면으로 보냄 */
+  async function work(b) {
+    const cv = small(b, 1280), { P, warn } = await F.detect(cv); st = { ...fresh(), who: st.who, ...upright(cv, P), cv, warn }; return '#/face/new';
   }
   /** 눈이 수평이 되게 돌리고 얼굴 둘레만 잘라 보여 줄 그림과 그 위의 점을 만듦 */
   function upright(cv, P) {
@@ -57,7 +54,7 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
       c.width = st.view.width; c.height = st.view.height; const g = c.getContext('2d'), L = F.lines(st.pts); g.drawImage(st.view, 0, 0);
       if (c.dataset.plain == null) { g.lineWidth = Math.max(2, c.width / 260); for (const y of [L.brow, L.nose, L.chin]) { g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeRect(0, y - g.lineWidth, c.width, g.lineWidth * 2); g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); } }
     }
-    line(); const v = $('.page #fv'); if (v && live && v.srcObject !== live) v.srcObject = live;
+    line(); shoot.draw();
     const s = $('.page #fs'); if (s && photo.bmp) { s.width = photo.bmp.width; s.height = photo.bmp.height; s.getContext('2d').drawImage(photo.bmp, 0, 0); }
   }
   const line = () => { const h = $('.page #fh'); if (h && st.view) { const p = hairY() / st.view.height * 100; h.style.top = p + '%'; h.setAttribute('aria-valuenow', Math.round(p)); } };
@@ -130,17 +127,15 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
     try { if (L.some(r => r.file)) await connect(); for (const r of L) { if (r.file) await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상·손금 메뉴의 기록에서 지울 수 있음'); }
   }
   return {
-    connect, lay, toTotal, setWho: w => { st.who = w; }, last: w => st.res && st.who === w ? { shape: st.res.shape, at: Date.now() } : DB.list('face').filter(r => r.who === w).sort((a, b) => b.at - a.at)[0], nameOf, day, moveNote, kinds, cam, clear, draw, personGone, busy: () => !!st.busy, leave: () => { if (live) { stopLive(); } },
+    connect, lay, toTotal, setWho: w => { st.who = w; }, last: w => st.res && st.who === w ? { shape: st.res.shape, at: Date.now() } : DB.list('face').filter(r => r.who === w).sort((a, b) => b.at - a.at)[0], nameOf, day, moveNote, kinds, clear, draw, personGone, busy: () => !!st.busy || shoot.busy(), leave: shoot.leave,
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
-      fcam: async () => { if (!cam) return $('.page #fcamf').click(); try { live = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? '카메라를 쓸 수 있게 허용해야 함' : '카메라를 찾지 못함. 사진 고르기를 쓸 수 있음'); } if (!DB.S || !/^#\/face\/?$/.test(location.hash)) return stopLive(); render(true); },
-      ffile: () => $('.page #ffilef').click(), fcamoff: () => { stopLive(); render(true); },
-      fshot: async () => { const v = $('.page #fv'); if (!v?.videoWidth) return toast('카메라가 켜지는 중임'); const b = await createImageBitmap(v); stopLive(); await take(b); },
+      ...shoot.act,
       fread: () => { if (st.hair == null && !st.hide) { $('.page #fh')?.scrollIntoView({ block: 'center' }); return toast('노란 머리선을 먼저 맞추거나, 보이지 않음을 골라야 함'); } const m = F.measure(st.pts, st.hide ? null : st.hair); st.res = { shape: { ...m.shape, ...st.pick }, value: m.value }; st.saved = null; location.hash = '#/face/read'; },
       fgo: d => $('.page #fr' + d.v)?.scrollIntoView({ block: 'start' }), fsave: save, fkeep: keep, fshow: () => show(photo.id),
       fdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/face'; auto(); },
     },
     pick: (k, v, b) => { st.pick[k] = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
-    change: t => { const k = t.dataset.face; if (k === 'who') st.who = t.value; else if (k === 'hide') { st.hide = t.checked; render(true); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; take(f); } },
+    change: t => { const k = t.dataset.face; if (k === 'who') st.who = t.value; else if (k === 'hide') { st.hide = t.checked; render(true); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
   };
 }

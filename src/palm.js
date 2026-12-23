@@ -1,12 +1,9 @@
 // 손금: 손을 찾아 바르게 세울 점을 주고, 사용자가 고른 모양의 문장을 고름(손금기준서). 선은 앱이 읽지 않음. 사진은 기기 밖으로 보내지 않음.
-import { getModel, wasm } from './face.js';
+import { open } from './parts.js';
 export const STD = '2612231523';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', HASH = 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
 let lm = null;
-export const load = () => lm ||= (async () => {
-  const [{ HandLandmarker }, modelAssetBuffer] = await Promise.all([import('@mediapipe/tasks-vision'), getModel(MODEL, HASH)]);
-  return HandLandmarker.createFromOptions(wasm(), { baseOptions: { modelAssetBuffer, delegate: 'CPU' }, runningMode: 'IMAGE', numHands: 2 });
-})().catch(e => { lm = null; console.error(e); throw new Error('손 찾기 부품을 받지 못함. 인터넷에 연결하고 다시 해야 함'); });
+export const load = () => lm ||= open(MODEL, HASH, 7819105, (v, files, base) => v.HandLandmarker.createFromOptions(files, { baseOptions: base, runningMode: 'IMAGE', numHands: 2 })).catch(e => { lm = null; throw e; });
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** 손의 점 21개(화소 좌표)와 왼손·오른손 표시를 보고 쓸 수 있는 사진인지 판단함. 손바닥은 엄지가 왼손이면 왼쪽, 오른손이면 오른쪽에 있음 */

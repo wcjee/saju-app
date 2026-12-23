@@ -100,7 +100,7 @@ button,a,label,input{touch-action:manipulation}
 details>div{min-width:0}
 .ynav svg{flex:none}
 .year.e2,.year.e3{color:var(--ink)}
-.face{display:block;width:100%;height:auto;border-radius:12px;background:var(--soft)}canvas.face,video.face{max-width:520px;margin:0 auto}
+.face{display:block;width:100%;height:auto;border-radius:12px;background:var(--soft)}canvas.face,video.face{max-width:520px;margin:0 auto}video.face{width:auto;max-width:min(100%,520px);max-height:58vh;scroll-margin-top:12px}video.flip{transform:scaleX(-1)}
 .facebox{position:relative;width:100%;max-width:520px;margin:0 auto}.facebox .face{height:100%}
 .hairline{position:absolute;left:0;right:0;height:48px;margin-top:-24px;display:flex;align-items:center;justify-content:flex-end;touch-action:none;cursor:ns-resize}.hairline::before{content:"";position:absolute;left:0;right:0;top:22px;height:4px;background:#F0BE3C;box-shadow:0 0 0 1px rgba(0,0,0,.5)}.hairline span{position:relative;background:#F0BE3C;color:var(--ink);font-size:15px;font-weight:700;border-radius:12px;min-height:44px;padding:0 14px;display:flex;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .note ol{margin:6px 0;padding-left:22px}

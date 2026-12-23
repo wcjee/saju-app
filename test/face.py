@@ -40,7 +40,7 @@ with sync_playwright() as p:
         for k,v in dict(y='1985',m='9',d='20',h='10',mi='5').items(): P('#i-'+k).fill(v)
         P('[data-chk=noPlace]').check(); P('[data-act=saveperson]').click(); g.wait_for_selector('.page .pillars'); pid=g.evaluate("location.hash.split('/')[2]")
         g.locator('.foot:visible a',has_text='관상').click(); g.wait_for_timeout(200); look('넣기'); P('#fw').select_option(pid)
-        g.wait_for_timeout(500); pick(NOFACE); ok('찾지 못함' in g.inner_text('#toast'),'얼굴 없음 안내: '+g.inner_text('#toast')); pick(TWO); ok('둘 이상' in g.inner_text('#toast'),'두 얼굴 안내: '+g.inner_text('#toast')+g.url)
+        g.wait_for_timeout(500); pick(NOFACE); ok('찾지 못함' in P('[role=alert]').inner_text(),'얼굴 없음 안내: '+P('[role=alert]').inner_text()); pick(TWO); ok('둘 이상' in P('[role=alert]').inner_text(),'두 얼굴 안내: '+P('[role=alert]').inner_text()+g.url)
         pick(GOOD); ok(g.url.endswith('#/face/new'),'정면 얼굴을 찾음: '+g.inner_text('#toast')); look('고르기')
         P('[data-act=fread]').click(); g.wait_for_timeout(200); ok('머리선' in g.inner_text('#toast') and g.url.endswith('/new'),'머리선을 맞추기 전에는 넘어가지 않음')
         h=P('#fh span'); h.scroll_into_view_if_needed(); x=h.bounding_box(); a0=float(P('#fh').get_attribute('aria-valuenow')); X,Y=x['x']+20,x['y']+20
@@ -62,7 +62,7 @@ with sync_playwright() as p:
         if nm=='휴대폰': P('[data-act=delperson]').click(); g.wait_for_timeout(800); go('#/face'); ok(P('.person').count()==0 and sum(bool(f.get('trashed')) for f in F.values())==2,'인물을 지울 때 사진도 함께 지움')
         else:
             g.reload(); g.wait_for_selector('.keys'); [g.click(f'.keys [data-n="{k}"]') for k in '135790']; g.wait_for_selector('.page'); go('#/face'); pick(GOOD); ok(g.url.endswith('/new'),'인터넷 없이도 얼굴을 찾음'); c.set_offline(False)
-            go('#/face'); P('[data-act=fcam]').click(); g.wait_for_timeout(1200); ok(P('#fv').evaluate('v=>v.videoWidth')>0,'PC 카메라 화면'); P('[data-act=fshot]').click(); g.wait_for_timeout(2500); ok('찾지 못함' in g.inner_text('#toast'),'PC 카메라로 찍음(가짜 화면이라 얼굴 없음)')
+            go('#/face'); P('[data-act=fcam]').click(); g.wait_for_timeout(1200); ok(P('#fv').evaluate('v=>v.videoWidth')>0,'PC 카메라 화면'); P('[data-act=fshot]').click(); g.wait_for_timeout(2500); ok('찾지 못함' in P('[role=alert]').inner_text(),'PC 카메라로 찍음(가짜 화면이라 얼굴 없음)')
             P('[data-act=fcam]').click(); g.wait_for_timeout(600); go('#/people'); go('#/face'); ok(P('#fv').count()==0,'화면을 떠나면 카메라를 끔')
         go('#/people'); look('인물')
     print('화면 오류',er); sys.exit(1 if [e for e in er if '불러' not in e and 'ERR_INTERNET' not in e] else 0)

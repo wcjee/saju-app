@@ -1,21 +1,10 @@
 // 관상: 얼굴의 점에서 모양을 잼(관상기준서 2612231523). 사진은 기기 밖으로 보내지 않음.
+import { open } from './parts.js';
 export const STD = '2612231523';
 let lm = null;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', HASH = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff', CACHE = 'sajuface-1';
-const hex = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
-/** 얼굴·손 찾기 모델. 구글의 공식 주소에서 한 번 받아 기기에 두고, 내용이 시험한 것과 같은지 확인함 */
-export async function getModel(url, hash) {
-  const c = await caches.open(CACHE), had = await c.match(url), r = had || await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('모델 받기 ' + r.status);
-  const b = await r.arrayBuffer(); if (await hex(b) !== hash) { await c.delete(url); throw new Error('모델이 시험한 것과 다름'); }
-  if (!had) await c.put(url, new Response(b)).catch(() => {}); return new Uint8Array(b);
-}
-/** 관상과 손금이 함께 쓰는 실행 파일의 위치 */
-export const wasm = () => { const u = f => new URL('face/' + f, location.href.split('#')[0]).href; return { wasmLoaderPath: u('vision_wasm_internal.js'), wasmBinaryPath: u('vision_wasm_internal.wasm') }; };
-/** 얼굴 찾기 부품. 처음 쓸 때만 받음(약 13MB). 0.10.21판은 사용 통계를 보내지 않음. 판을 올릴 때 다시 확인해야 함 */
-export const load = () => lm ||= (async () => {
-  const [{ FaceLandmarker }, modelAssetBuffer] = await Promise.all([import('@mediapipe/tasks-vision'), getModel(MODEL, HASH)]);
-  return FaceLandmarker.createFromOptions(wasm(), { baseOptions: { modelAssetBuffer, delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 2, outputFacialTransformationMatrixes: true });
-})().catch(e => { lm = null; console.error(e); throw new Error('얼굴 찾기 부품을 받지 못함. 인터넷에 연결하고 다시 해야 함'); });
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', HASH = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff';
+/** 얼굴 찾기 부품. 처음 쓸 때만 받음(약 13MB) */
+export const load = () => lm ||= open(MODEL, HASH, 3758596, (v, files, base) => v.FaceLandmarker.createFromOptions(files, { baseOptions: base, runningMode: 'IMAGE', numFaces: 2, outputFacialTransformationMatrixes: true })).catch(e => { lm = null; throw e; });
 
 const deg = r => r * 180 / Math.PI;
 /** 고개 각도. 양수: pitch는 숙임, yaw는 옆으로 돌림 */

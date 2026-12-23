@@ -42,7 +42,7 @@ with sync_playwright() as p:
         for k,v in dict(y='1985',m='9',d='20',h='10',mi='5').items(): P('#i-'+k).fill(v)
         P('[data-chk=noPlace]').check(); P('[data-act=saveperson]').click(); g.wait_for_selector('.page .pillars'); pid=g.evaluate("location.hash.split('/')[2]")
         g.locator('.foot:visible a',has_text='관상·손금').click(); g.wait_for_timeout(200); look('관상넣기'); P('.kinds a',).last.click(); g.wait_for_timeout(200); look('손금넣기'); ok(g.locator('.foot:visible a[aria-current]').inner_text().strip()=='관상·손금','아래 메뉴 표시')
-        P('#pw').select_option(pid); pick(NONE); ok('찾지 못함' in T(),'손 없음: '+T()); pick(TWO); ok('둘 이상' in T(),'두 손: '+T()); pick(BK); ok('손등' in T(),'손등: '+T())
+        P('#pw').select_option(pid); pick(NONE); ok('찾지 못함' in P('[role=alert]').inner_text(),'손 없음: '+P('[role=alert]').inner_text()); pick(TWO); ok('둘 이상' in P('[role=alert]').inner_text(),'두 손: '+P('[role=alert]').inner_text()); pick(BK); ok('손등' in P('[role=alert]').inner_text(),'손등: '+P('[role=alert]').inner_text())
         pick(GOOD); ok(g.url.endswith('#/palm/new'),'손바닥을 찾음 '+T()); h1=P('[data-seg="pp.hand"][aria-pressed=true]').inner_text(); look('손금고르기')
         P('[data-act=pread]').click(); g.wait_for_timeout(100); ok('하나 이상' in T() and g.url.endswith('/new'),'하나도 고르지 않으면 넘어가지 않음')
         a=P('#pc').evaluate('c=>c.toDataURL()'); P('[data-palm=guide]').uncheck(); b1=P('#pc').evaluate('c=>c.toDataURL()'); P('[data-palm=bold]').uncheck(); b2=P('#pc').evaluate('c=>c.toDataURL()'); ok(len({a,b1,b2})==3,'안내선과 진하게 보기를 켜고 끔')
@@ -59,7 +59,7 @@ with sync_playwright() as p:
         go('#/face'); ok(P('.person').count()==0,'관상 기록과 섞이지 않음')
         if nm=='PC':
             c.set_offline(True); g.reload(); g.wait_for_selector('.keys'); [g.click(f'.keys [data-n="{k}"]') for k in '135790']; g.wait_for_selector('.page'); go('#/palm'); pick(GOOD); ok(g.url.endswith('/new'),'인터넷 없이도 손을 찾음'); c.set_offline(False)
-            go('#/palm'); P('[data-act=pcam]').click(); g.wait_for_timeout(1200); ok(P('#pv').evaluate('v=>v.videoWidth')>0,'PC 카메라 화면'); P('[data-act=pshot]').click(); g.wait_for_timeout(2500); ok('찾지 못함' in T(),'PC 카메라로 찍음(가짜 화면이라 손 없음)')
+            go('#/palm'); P('[data-act=pcam]').click(); g.wait_for_timeout(1200); ok(P('#pv').evaluate('v=>v.videoWidth')>0,'PC 카메라 화면'); P('[data-act=pshot]').click(); g.wait_for_timeout(2500); ok('찾지 못함' in P('[role=alert]').inner_text(),'PC 카메라로 찍음(가짜 화면이라 손 없음)')
             P('[data-act=pcam]').click(); g.wait_for_timeout(600); go('#/face'); go('#/palm'); ok(P('#pv').count()==0,'화면을 떠나면 카메라를 끔')
         go(f'#/edit/{pid}'); P('[data-act=delperson]').click(); g.wait_for_timeout(800); go('#/palm'); ok(P('.person').count()==0 and sum(bool(x.get('trashed')) for x in F.values())==2,'인물을 지울 때 손금 사진도 함께 지움')
     er=[e for e in er if 'INFO:' not in e and 'ERR_INTERNET' not in e]; print('화면 오류',er); sys.exit(1 if er else 0)

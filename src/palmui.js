@@ -1,13 +1,15 @@
 // 손금 화면. ui.js의 공통 부품과 관상 화면의 드라이브 연결을 받아 씀
 import * as H from './palm.js';
+import { make as makeShoot } from './shoot.js';
+import { small } from './faceui.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
 export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto, FACE }) {
-  const { connect, nameOf, day, moveNote, kinds, cam } = FACE;
+  const { connect, nameOf, day, moveNote, kinds } = FACE;
+  const shoot = makeShoot({ $, render, toast, p: 'p', tab: 'palm', name: '손을', size: { width: { ideal: 1920 }, height: { ideal: 1080 } }, load: H.load, work });
   const fresh = () => ({ view: null, R: null, hand: '', warn: false, bold: true, guide: true, pick: {}, who: '', res: null, saved: null, busy: '' });
-  let st = fresh(), live = null, photo = { id: null, bmp: null, wait: false };
-  const stopLive = () => { live?.getTracks().forEach(t => t.stop()); live = null; };
-  const clear = () => { stopLive(); st = fresh(); photo = { id: null, bmp: null, wait: false }; };
+  let st = fresh(), photo = { id: null, bmp: null, wait: false };
+  const clear = () => { shoot.clear(); st = fresh(); photo = { id: null, bmp: null, wait: false }; };
   const whoSel = () => `<div class="f"><label for="pw">인물(고르지 않아도 됨)</label><select id="pw" data-palm="who"><option value="">고르지 않음</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.name)} (${esc(p.rel)})</option>`).join('')}</select></div>`;
   const END = `<div class="ai">${H.END}</div>`, who = r => `${esc(nameOf(r.who))} · ${H.HAND[r.hand]}`;
 
@@ -15,21 +17,13 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
   function home() {
     const L = DB.list('palm').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('palm'), note('재미로 보는 풀이입니다', '손금으로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
-      live ? '<video id="pv" class="face" autoplay playsinline muted></video><button class="btn" data-act="pshot">찍기</button><button class="btn soft" data-act="pcamoff">그만두기</button>'
-        : st.busy ? `<div class="box" role="status">${st.busy}</div>` : `<button class="btn" data-act="pcam">손바닥 사진 찍기</button><button class="btn line" data-act="pfile">사진 고르기</button>`,
-      '<input type="file" id="pcamf" data-palm="file" accept="image/*" capture="environment" hidden><input type="file" id="pfilef" data-palm="file" accept="image/*" hidden>',
+      shoot.html('손바닥 사진 찍기'),
       '<p class="s">밝은 곳에서 손을 펴고, 손바닥이 화면을 가득 채우게 똑바로 찍음. 한 손씩 찍음. 사진은 이 기기 안에서만 살피며 밖으로 보내지 않음. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
 ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/palm/${r.id}"><div><b>${who(r)}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
   }
-  async function take(src) { // src: 파일 또는 비디오 장면
-    const s = st = { ...fresh(), who: st.who, busy: '손을 찾는 중. 처음 한 번은 부품을 받으므로 시간이 걸림(약 8MB, 관상을 쓴 적이 없으면 약 18MB)' }; render(true);
-    try {
-      let b; try { b = src instanceof Blob ? await createImageBitmap(src) : src; } catch { throw new Error('이 사진 형식은 열 수 없음. JPG 사진을 골라야 함'); }
-      const k = Math.min(1, 1800 / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
-      cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height); b.close?.(); // 다시 그리면서 촬영 위치 같은 딸린 정보가 빠짐
-      await new Promise(r => setTimeout(r, 30)); const { P, hand, warn } = await H.detect(cv); if (st !== s) return;
-      Object.assign(s, upright(cv, P), { hand, warn, busy: '' }); s.strong = strong(s.view); location.hash = '#/palm/new';
-    } catch (e) { if (st !== s) return; st = { ...fresh(), who: s.who }; render(true); toast(e.message); }
+  /** 사진에서 손을 찾아 모양을 고르는 화면으로 보냄 */
+  async function work(b) {
+    const cv = small(b, 1800), { P, hand, warn } = await H.detect(cv); st = { ...fresh(), who: st.who, ...upright(cv, P), hand, warn }; st.strong = strong(st.view); return '#/palm/new';
   }
   /** 손을 바르게 세워 손목부터 손가락 뿌리까지만 자르고, 네모 안에 남은 손가락 끝은 지문이 남지 않게 가림. 보관도 이 그림으로 함 */
   function upright(cv, P) {
@@ -64,7 +58,7 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
         const p = new Path2D(); p.moveTo(...L[0]); p.bezierCurveTo(...L[1], ...L[2], ...L[3]); const w = Math.max(3, c.width / 130); g.lineCap = 'round'; g.setLineDash([w * 2, w * 2.4]); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = w * 1.9; g.stroke(p); g.strokeStyle = H.COLOR[k]; g.lineWidth = w; g.stroke(p); g.setLineDash([]);
       }
     }
-    const v = $('.page #pv'); if (v && live && v.srcObject !== live) v.srcObject = live;
+    shoot.draw();
     const s = $('.page #ps'); if (s && photo.bmp) { s.width = photo.bmp.width; s.height = photo.bmp.height; s.getContext('2d').drawImage(photo.bmp, 0, 0); }
   }
 
@@ -110,17 +104,15 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
   /** 총괄 풀이에 쓸 손금: 손마다 가장 나중 기록 하나 */
   const last = w => { const L = DB.list('palm').filter(r => r.who === w).sort((a, b) => b.at - a.at); if (st.res && st.who === w) L.unshift({ hand: st.hand, shape: st.res, at: Date.now() }); return ['left', 'right'].map(h => L.find(r => r.hand === h)).filter(Boolean); };
   return {
-    setWho: w => { st.who = w; }, last, clear, draw, busy: () => !!st.busy, leave: () => { if (live) stopLive(); },
+    setWho: w => { st.who = w; }, last, clear, draw, busy: () => !!st.busy || shoot.busy(), leave: shoot.leave,
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
-      pcam: async () => { if (!cam) return $('.page #pcamf').click(); try { live = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? '카메라를 쓸 수 있게 허용해야 함' : '카메라를 찾지 못함. 사진 고르기를 쓸 수 있음'); } if (!DB.S || !/^#\/palm\/?$/.test(location.hash)) return stopLive(); render(true); },
-      pfile: () => $('.page #pfilef').click(), pcamoff: () => { stopLive(); render(true); },
-      pshot: async () => { const v = $('.page #pv'); if (!v?.videoWidth) return toast('카메라가 켜지는 중임'); const b = await createImageBitmap(v); stopLive(); await take(b); },
+      ...shoot.act,
       pread: () => { const { ...s } = H.clean(st.pick); if (!H.read(s).length) return toast('모양을 하나 이상 골라야 함'); st.res = s; st.saved = null; location.hash = '#/palm/read'; },
       psave: save, pkeep: keep, pshow: () => show(photo.id),
       pdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/palm'; auto(); },
     },
     pick: (k, v, b) => { if (k === 'hand') { st.hand = v; return render(true); } if (st.pick[k] === v) delete st.pick[k]; else st.pick[k] = v; if (k === 'one') return render(true); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === st.pick[k])); },
-    change: t => { const k = t.dataset.palm; if (k === 'who') st.who = t.value; else if (k === 'guide' || k === 'bold') { st[k] = t.checked; draw(); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; take(f); } },
+    change: t => { const k = t.dataset.palm; if (k === 'who') st.who = t.value; else if (k === 'guide' || k === 'bold') { st[k] = t.checked; draw(); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
   };
 }
