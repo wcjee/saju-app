@@ -76,7 +76,7 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   function result() {
     if (!st.res) return st.view ? edit() : home();
     return `${head('손금 풀이', '#/palm/new', '', `${esc(nameOf(st.who))} · ${H.HAND[st.hand]}`)}<div class="body">${sec('<canvas id="pc" class="face" data-plain role="img" aria-label="손바닥 사진"></canvas>')}${items(st.res)}${END}
-${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 폴더 안 손금 폴더에 보관함</div>${moveNote(st.saved)}<a class="btn line" href="#/palm">다른 손 보기</a>` : `${whoSel()}<button class="btn" data-act="psave" ${st.busy ? 'disabled' : ''}>${st.busy || '사진 보관'}</button><p class="s">누르면 위의 사진과 이 풀이를 남김. 지문이 남지 않게 손가락 끝은 잘라 내거나 회색으로 가림. 사진은 구글 드라이브의 관상 폴더 안 손금 폴더에 일반 사진으로 저장함. 누르지 않고 나가면 남지 않음.</p>`)}</div>${foot('face')}`;
+${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브의 관상 폴더 안 손금 폴더에 보관함' : '사진 없이 풀이만 이 앱에 보관함'}</div>${st.saved.id ? moveNote(st.saved) : ''}${FACE.toTotal(st.who)}<a class="btn line" href="#/palm">다른 손 보기</a>` : `${whoSel()}<button class="btn" data-act="psave" ${st.busy ? 'disabled' : ''}>${st.busy || '사진 보관'}</button><button class="btn line" data-act="pkeep" ${st.busy ? 'disabled' : ''}>사진 없이 풀이만 보관</button><p class="s">인물을 고르고 보관하면 사주·관상과 합친 총괄 풀이에 쓰임. 사진 보관은 위의 사진과 이 풀이를 함께 남김. 지문이 남지 않게 손가락 끝은 잘라 내거나 회색으로 가림. 사진은 구글 드라이브의 관상 폴더 안 손금 폴더에 일반 사진으로 저장함. 풀이만 보관하면 고른 모양만 이 앱에 남김. 누르지 않고 나가면 남지 않음.</p>`)}</div>${foot('face')}`;
   }
   /** 같은 사람의 다른 손 기록이 있으면 고른 모양을 나란히 보여줌 */
   function pair(r) {
@@ -86,8 +86,8 @@ ${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 �
   }
   function saved(id) {
     const r = DB.get(id); if (!r || r.type !== 'palm') return head('기록이 없음', '#/palm') + foot('face');
-    if (photo.id !== id) { photo = { id, bmp: null, wait: false }; if (G.linked()) setTimeout(() => show(id), 0); }
-    return `${head('손금 풀이', '#/palm', '', `${who(r)} · ${day(r.at)}`)}<div class="body">${sec(photo.bmp ? '<canvas id="ps" class="face" role="img" aria-label="보관한 사진"></canvas>' : `<button class="btn line" data-act="pshow" ${photo.wait ? 'disabled' : ''}>${photo.wait ? '사진을 받는 중…' : '드라이브에서 사진 보기'}</button>`)}${items(r.shape)}${pair(r)}${END}${sec('<button class="btn red" data-act="pdel">사진과 기록 삭제</button>')}</div>${foot('face')}`;
+    if (photo.id !== id) { photo = { id, bmp: null, wait: false }; if (r.file && G.linked()) setTimeout(() => show(id), 0); }
+    return `${head('손금 풀이', '#/palm', '', `${who(r)} · ${day(r.at)}`)}<div class="body">${sec(!r.file ? '<p class="s">사진 없이 풀이만 보관한 기록임</p>' : photo.bmp ? '<canvas id="ps" class="face" role="img" aria-label="보관한 사진"></canvas>' : `<button class="btn line" data-act="pshow" ${photo.wait ? 'disabled' : ''}>${photo.wait ? '사진을 받는 중…' : '드라이브에서 사진 보기'}</button>`)}${items(r.shape)}${pair(r)}${END}${sec(FACE.toTotal(r.who), `<button class="btn red" data-act="pdel">${r.file ? '사진과 기록 삭제' : '기록 삭제'}</button>`)}</div>${foot('face')}`;
   }
   async function show(id) {
     if (photo.wait) return; photo.wait = true; const p = photo; render(true);
@@ -102,16 +102,23 @@ ${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 �
     } catch (e) { toast('보관하지 못함: ' + e.message); }
     s.busy = ''; if (st === s && DB.S) render(true);
   }
+  /** 사진 없이 고른 모양만 남김 */
+  async function keep() {
+    if (st.busy || st.saved) return; if (!st.who) return toast('인물을 먼저 골라야 함'); const s = st;
+    await DB.put('palm', DB.uid(), { who: s.who, at: Date.now(), hand: s.hand, shape: s.res, file: '', std: H.STD }); s.saved = {}; toast('풀이를 보관함'); auto(); render(true);
+  }
+  /** 총괄 풀이에 쓸 손금: 손마다 가장 나중 기록 하나 */
+  const last = w => { const L = DB.list('palm').filter(r => r.who === w).sort((a, b) => b.at - a.at); if (st.res && st.who === w) L.unshift({ hand: st.hand, shape: st.res, at: Date.now() }); return ['left', 'right'].map(h => L.find(r => r.hand === h)).filter(Boolean); };
   return {
-    clear, draw, busy: () => !!st.busy, leave: () => { if (live) stopLive(); },
+    setWho: w => { st.who = w; }, last, clear, draw, busy: () => !!st.busy, leave: () => { if (live) stopLive(); },
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
       pcam: async () => { if (!cam) return $('.page #pcamf').click(); try { live = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? '카메라를 쓸 수 있게 허용해야 함' : '카메라를 찾지 못함. 사진 고르기를 쓸 수 있음'); } if (!DB.S || !/^#\/palm\/?$/.test(location.hash)) return stopLive(); render(true); },
       pfile: () => $('.page #pfilef').click(), pcamoff: () => { stopLive(); render(true); },
       pshot: async () => { const v = $('.page #pv'); if (!v?.videoWidth) return toast('카메라가 켜지는 중임'); const b = await createImageBitmap(v); stopLive(); await take(b); },
       pread: () => { const { ...s } = H.clean(st.pick); if (!H.read(s).length) return toast('모양을 하나 이상 골라야 함'); st.res = s; st.saved = null; location.hash = '#/palm/read'; },
-      psave: save, pshow: () => show(photo.id),
-      pdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm('사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김')) return; await connect(); await G.trashPhoto(r.file); await DB.remove(id); location.hash = '#/palm'; auto(); },
+      psave: save, pkeep: keep, pshow: () => show(photo.id),
+      pdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/palm'; auto(); },
     },
     pick: (k, v, b) => { if (k === 'hand') { st.hand = v; return render(true); } if (st.pick[k] === v) delete st.pick[k]; else st.pick[k] = v; if (k === 'one') return render(true); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === st.pick[k])); },
     change: t => { const k = t.dataset.palm; if (k === 'who') st.who = t.value; else if (k === 'guide' || k === 'bold') { st[k] = t.checked; draw(); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; take(f); } },

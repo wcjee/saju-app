@@ -14,8 +14,8 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
   const whoSel = () => `<div class="f"><label for="fw">인물(고르지 않아도 됨)</label><select id="fw" data-face="who"><option value="">고르지 않음</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.name)} (${esc(p.rel)})</option>`).join('')}</select></div>`;
   const END = `<div class="ai">${F.END}</div>`;
 
-  /** 관상과 손금을 오가는 단추 */
-  const kinds = on => `<nav class="tabs kinds" aria-label="종류">${[['face', '관상'], ['palm', '손금']].map(([k, t]) => `<a href="#/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  /** 관상, 손금, 총괄 풀이를 오가는 단추 */
+  const kinds = on => `<nav class="tabs kinds" aria-label="종류">${[['face', '관상'], ['palm', '손금'], ['total', '총괄']].map(([k, t]) => `<a href="#/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 
   // ---------- 사진 넣기 ----------
   function home() {
@@ -78,27 +78,32 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   const basis = (k, shape, val) => k in BAND ? `${measured(k, val) ? '잰 값: ' + measured(k, val) + '. ' : ''}나누는 기준: ${BAND[k]}(앱의 제안값)` : (o => o ? `고른 모양: ${F.NAME[k]} ${o[1]}` : '')(F.PICK[k].find(o => o[0] === shape[k]));
   /** 종합 풀이의 글 목록을 화면으로. 굵은 선이 있는 글이 옛 책의 말, 나머지는 해설 */
   const show1 = (L, shape, val) => L.map(x => Array.isArray(x) ? `<blockquote class="old">${x[0]}<small>${F.cite([x[1], x[2]])}</small></blockquote>`
-    : x.t ? `<h3>${x.t}</h3>` : x.h ? `<p class="p">${x.l ? `<b class="lb">${x.l}</b>` : ''}${x.h}</p>`
+    : x.t ? `<h3>${x.t}</h3>` : x.c ? `<div class="chips"><i>근거</i>${x.c.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : x.h ? `<p class="p${x.big ? ' big' : ''}">${x.l ? `<b class="lb">${x.l}</b>` : ''}${x.h}</p>`
     : x.H ? `<div class="wide"><table><thead><tr>${x.H.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${x.R.map(r => `<tr>${r.map((c, i) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`
     : x.like ? `<div class="angle"><b>비슷한 모양의 옛 초상</b><div class="likes">${x.like.map(portrait).join('')}</div></div>`
     : x.src ? x.src.map(s => `<p class="s">${F.cite(s)}</p>`).join('') : x.basis ? x.basis.map(k => basis(k, shape, val)).filter(Boolean).map(t => `<p class="s">${t}</p>`).join('')
     : x.more ? `<details><summary>${x.more}</summary><div>${show1(x.L, shape, val)}</div></details>` : '').join('');
   function items(shape, val) {
-    const L = compose(shape), W = [...new Set(Object.keys(F.LIKE).flatMap(k => F.LIKE[k][shape[k]] || []))], open = L.filter(x => !x.fold);
+    const W = [...new Set(Object.keys(F.LIKE).flatMap(k => F.LIKE[k][shape[k]] || []))];
+    return lay(compose(shape), shape, val, W.length ? sec(`<p class="s">옛 초상은 모양을 알아보기 쉽게 곁들인 예이며, 그 인물과 닮았거나 그 인물처럼 된다는 뜻이 아님. 얼굴 둘레만 잘라 씀. 출처: ${[...new Set(W.map(k => F.WHO[k][3]))].join(', ')}</p>`) : '');
+  }
+  /** 절의 목록을 차례와 함께 화면으로. 총괄 풀이도 같이 씀 */
+  function lay(L, shape = {}, val, tail = '') {
+    const open = L.filter(x => !x.fold);
     return `<div class="reading">${sec('<p class="s">굵은 선이 있는 글은 옛 책의 말이고, 나머지는 그 뜻을 AI가 이어 쓴 해설임.</p>', `<details><summary>차례</summary><div class="toc">${open.map(x => `<button data-act="fgo" data-v="${L.indexOf(x)}">${x.t}</button>`).join('')}</div></details>`)}`
-      + L.map((x, i) => x.fold ? `<section class="sec fold"><details><summary>${x.t}</summary><div>${show1(x.L, shape, val)}</div></details></section>` : `<section class="sec" id="fr${i}">${h2(x.t, x.s)}${show1(x.L, shape, val)}</section>`).join('')
-      + (W.length ? sec(`<p class="s">옛 초상은 모양을 알아보기 쉽게 곁들인 예이며, 그 인물과 닮았거나 그 인물처럼 된다는 뜻이 아님. 얼굴 둘레만 잘라 씀. 출처: ${[...new Set(W.map(k => F.WHO[k][3]))].join(', ')}</p>`) : '') + '</div>';
+      + L.map((x, i) => x.fold ? `<section class="sec fold"><details><summary>${x.t}</summary><div>${show1(x.L, shape, val)}</div></details></section>` : `<section class="sec" id="fr${i}">${h2(x.t, x.s)}${show1(x.L, shape, val)}</section>`).join('') + tail + '</div>';
   }
   function result() {
     if (!st.res) return st.view ? edit() : home();
     return `${head('관상 풀이', '#/face/new', '', esc(nameOf(st.who)))}<div class="body">${sec('<canvas id="fc" class="face" data-plain role="img" aria-label="고른 사진"></canvas>', st.warn ? '<p class="s">고개가 기울어진 사진이라 세 구간과 입꼬리는 다르게 나올 수 있음.</p>' : '')}${items(st.res.shape, st.res.value)}${END}
-${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 폴더에 보관함</div>${moveNote(st.saved)}<a class="btn line" href="#/face">다른 사진 보기</a>` : `${whoSel()}<button class="btn" data-act="fsave" ${st.busy ? 'disabled' : ''}>${st.busy || '사진 보관'}</button><p class="s">누르면 사진과 이 풀이를 남김. 사진은 구글 드라이브의 관상 폴더에 일반 사진으로 저장함. 누르지 않고 나가면 남지 않음.</p>`)}</div>${foot('face')}`;
+${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브의 관상 폴더에 보관함' : '사진 없이 풀이만 이 앱에 보관함'}</div>${st.saved.id ? moveNote(st.saved) : ''}${toTotal(st.who)}<a class="btn line" href="#/face">다른 사진 보기</a>` : `${whoSel()}<button class="btn" data-act="fsave" ${st.busy ? 'disabled' : ''}>${st.busy || '사진 보관'}</button><button class="btn line" data-act="fkeep" ${st.busy ? 'disabled' : ''}>사진 없이 풀이만 보관</button><p class="s">인물을 고르고 보관하면 사주·손금과 합친 총괄 풀이에 쓰임. 사진 보관은 사진과 이 풀이를 함께 남김. 사진은 구글 드라이브의 관상 폴더에 일반 사진으로 저장함. 풀이만 보관하면 고른 모양만 이 앱에 남김. 누르지 않고 나가면 남지 않음.</p>`)}</div>${foot('face')}`;
   }
+  const toTotal = w => w && DB.get(w) ? `<a class="btn" href="#/p/${w}/total">총괄 풀이 보기</a>` : '';
   const moveNote = s => s.moved ? '' : note('폴더를 한 번 옮겨야 함', `지금 관상 폴더는 드라이브의 맨 위에 있음. <ol><li>드라이브(Drive)를 엶</li><li>"관상" 폴더 옆의 점 세 개(⋮)를 누름</li><li>이동(Move)을 누르고 "사주풀이" 폴더를 고름</li></ol>옮긴 뒤에도 사진은 그 폴더에 계속 저장됨. <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">드라이브 열기</a>`);
   function saved(id) {
     const r = DB.get(id); if (!r || r.type !== 'face') return head('기록이 없음', '#/face') + foot('face');
-    if (photo.id !== id) { photo = { id, bmp: null, wait: false }; if (G.linked()) setTimeout(() => show(id), 0); }
-    return `${head('관상 풀이', '#/face', '', `${esc(nameOf(r.who))} · ${day(r.at)}`)}<div class="body">${sec(photo.bmp ? '<canvas id="fs" class="face" role="img" aria-label="보관한 사진"></canvas>' : `<button class="btn line" data-act="fshow" ${photo.wait ? 'disabled' : ''}>${photo.wait ? '사진을 받는 중…' : '드라이브에서 사진 보기'}</button>`)}${items(r.shape)}${END}${sec('<button class="btn red" data-act="fdel">사진과 기록 삭제</button>')}</div>${foot('face')}`;
+    if (photo.id !== id) { photo = { id, bmp: null, wait: false }; if (r.file && G.linked()) setTimeout(() => show(id), 0); }
+    return `${head('관상 풀이', '#/face', '', `${esc(nameOf(r.who))} · ${day(r.at)}`)}<div class="body">${sec(!r.file ? '<p class="s">사진 없이 풀이만 보관한 기록임</p>' : photo.bmp ? '<canvas id="fs" class="face" role="img" aria-label="보관한 사진"></canvas>' : `<button class="btn line" data-act="fshow" ${photo.wait ? 'disabled' : ''}>${photo.wait ? '사진을 받는 중…' : '드라이브에서 사진 보기'}</button>`)}${items(r.shape)}${END}${sec(toTotal(r.who), `<button class="btn red" data-act="fdel">${r.file ? '사진과 기록 삭제' : '기록 삭제'}</button>`)}</div>${foot('face')}`;
   }
   async function connect() { try { await G.connect(DB.S.sync.hint); } catch (e) { throw e instanceof G.PopupError ? new Error(e.message + '. 자료(Data) 메뉴에서 먼저 연결한 뒤 다시 해야 함') : e; } if (!DB.S) throw new Error('앱이 잠김'); if (!DB.S.sync.hint) { DB.S.sync.hint = await G.account(); await DB.save(); } }
   async function show(id) {
@@ -114,21 +119,26 @@ ${sec(h2('사진 보관'), st.saved ? `<div class="box">드라이브의 관상 �
     } catch (e) { toast('보관하지 못함: ' + e.message); }
     s.busy = ''; if (st === s && DB.S) render(true);
   }
+  /** 사진 없이 고른 모양만 남김. 드라이브에 연결하지 않아도 됨 */
+  async function keep() {
+    if (st.busy || st.saved) return; if (!st.who) return toast('인물을 먼저 골라야 함'); const s = st;
+    await DB.put('face', DB.uid(), { who: s.who, at: Date.now(), shape: s.res.shape, file: '', std: F.STD }); s.saved = {}; toast('풀이를 보관함'); auto(); render(true);
+  }
   /** 인물을 지울 때 그 사람의 관상·손금 기록도 지울지 물음 */
   async function personGone(id) {
-    const L = [...DB.list('face'), ...DB.list('palm')].filter(r => r.who === id); if (!L.length || !confirm(`이 사람의 관상·손금 사진 ${L.length}장도 함께 지울까요? 취소를 누르면 사진과 기록은 남김`)) return;
-    try { await connect(); for (const r of L) { await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상·손금 메뉴의 기록에서 지울 수 있음'); }
+    const L = [...DB.list('face'), ...DB.list('palm')].filter(r => r.who === id); if (!L.length || !confirm(`이 사람의 관상·손금 기록 ${L.length}건과 사진도 함께 지울까요? 취소를 누르면 기록과 사진은 남김`)) return;
+    try { if (L.some(r => r.file)) await connect(); for (const r of L) { if (r.file) await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상·손금 메뉴의 기록에서 지울 수 있음'); }
   }
   return {
-    connect, nameOf, day, moveNote, kinds, cam, clear, draw, personGone, busy: () => !!st.busy, leave: () => { if (live) { stopLive(); } },
+    connect, lay, toTotal, setWho: w => { st.who = w; }, last: w => st.res && st.who === w ? { shape: st.res.shape, at: Date.now() } : DB.list('face').filter(r => r.who === w).sort((a, b) => b.at - a.at)[0], nameOf, day, moveNote, kinds, cam, clear, draw, personGone, busy: () => !!st.busy, leave: () => { if (live) { stopLive(); } },
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
       fcam: async () => { if (!cam) return $('.page #fcamf').click(); try { live = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? '카메라를 쓸 수 있게 허용해야 함' : '카메라를 찾지 못함. 사진 고르기를 쓸 수 있음'); } if (!DB.S || !/^#\/face\/?$/.test(location.hash)) return stopLive(); render(true); },
       ffile: () => $('.page #ffilef').click(), fcamoff: () => { stopLive(); render(true); },
       fshot: async () => { const v = $('.page #fv'); if (!v?.videoWidth) return toast('카메라가 켜지는 중임'); const b = await createImageBitmap(v); stopLive(); await take(b); },
       fread: () => { if (st.hair == null && !st.hide) { $('.page #fh')?.scrollIntoView({ block: 'center' }); return toast('노란 머리선을 먼저 맞추거나, 보이지 않음을 골라야 함'); } const m = F.measure(st.pts, st.hide ? null : st.hair); st.res = { shape: { ...m.shape, ...st.pick }, value: m.value }; st.saved = null; location.hash = '#/face/read'; },
-      fgo: d => $('.page #fr' + d.v)?.scrollIntoView({ block: 'start' }), fsave: save, fshow: () => show(photo.id),
-      fdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm('사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김')) return; await connect(); await G.trashPhoto(r.file); await DB.remove(id); location.hash = '#/face'; auto(); },
+      fgo: d => $('.page #fr' + d.v)?.scrollIntoView({ block: 'start' }), fsave: save, fkeep: keep, fshow: () => show(photo.id),
+      fdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/face'; auto(); },
     },
     pick: (k, v, b) => { st.pick[k] = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
     change: t => { const k = t.dataset.face; if (k === 'who') st.who = t.value; else if (k === 'hide') { st.hide = t.checked; render(true); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; take(f); } },

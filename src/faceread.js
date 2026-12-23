@@ -6,7 +6,7 @@ import { pairs, LIKE } from './face.js';
 const last = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 ? c % 28 : 0; };
 /** 받침에 맞는 조사. 쓰는 꼴: J('달', '과', '와') */
 export const J = (w, a, b) => w + (last(w) ? a : b);
-const join = L => L.length === 2 ? `${J(L[0], '과', '와')} ${L[1]}` : L.join(', ');
+export const join = L => L.length === 2 ? `${J(L[0], '과', '와')} ${L[1]}` : L.join(', ');
 
 /** 바탕의 덕과 마음의 결이 만날 때 */
 const MEET = {
@@ -18,7 +18,7 @@ const MEET = {
 };
 
 /** 나이와 때: 그 자리를 맡은 모양에서 이어 읽는 말 */
-const WHEN = {
+export const WHEN = {
   head: { high: '높이 트인 이마가 이 때를 맡습니다. 당장 할 수 있는 일보다 멀리 있는 것을 올려다보는 때로 읽습니다. 그때 품은 꿈 가운데 아직 마음에 남은 것이 있다면 지금 작은 모양으로라도 꺼내 볼 만합니다.', wide: '넓고 반듯한 이마가 이 때를 맡습니다. 넓게 뿌리는 때로 읽습니다. 이때 보고 배운 것은 당장 쓸모가 보이지 않아도 뒤에 모두 양분이 됩니다. 그 무렵 좋아하던 것 가운데 지금 하는 일의 뿌리가 된 것이 있는지 찾아봅니다.' },
   brow: { long: '긴 눈썹이 이 때의 첫머리를 맡습니다. 형제와 벗의 자리이니, 이 무렵에 만난 사람이 오래 가는 것으로 읽습니다.', short: '산뜻한 눈썹이 이 때의 첫머리를 맡습니다. 많은 사람보다 약속을 지키는 몇 사람과 길을 정하는 때로 읽습니다.' },
   line: { moon: '초승달 눈썹이 이 때의 첫머리를 맡습니다. 달이 차오르기 시작하는 때이니, 아직 작아도 자라는 쪽으로 읽습니다.', flat: '고른 눈썹이 이 때의 첫머리를 맡습니다. 오르내림이 있어도 사람을 대하는 높이를 지키는 때로 읽습니다.', rise: '날개를 편 눈썹이 이 때의 첫머리를 맡습니다. 새로운 곳으로 먼저 날아오르는 때로 읽습니다.', light: '옅은 눈썹이 이 때의 첫머리를 맡습니다. 많이 짊어지기보다 가볍게 걸으며 제 길을 고르는 때로 읽습니다.' },
@@ -42,11 +42,13 @@ const ROOM = {
   post: { high: '하늘이 높으니 눈앞의 자리보다 뜻을 먼저 보는 집입니다. 맡은 일의 까닭을 아는 사람의 모습으로 읽습니다.', wide: '이마가 반듯하고 고르니 한가운데가 치우치지 않습니다. 여러 사람의 말을 고르게 듣고 맡은 일을 하는 모습으로 읽습니다.' },
 };
 
+/** 풀이할 구절이 있는 모양 */
+export const hits = shape => Object.entries(PART).flatMap(([p, P]) => Object.entries(P.s).filter(([k, o]) => o[shape[k]]).map(([k, o]) => ({ p, k, v: shape[k], ...o[shape[k]] })));
+
 /** 고른 모양 하나로 종합 풀이를 만듦. 돌려주는 값: 절의 목록 { t 제목, s 덧말, L 글, fold 접어 둘지 }.
  *  글: [우리말, 원문, 권] 옛 책의 말 · {t} 작은 제목 · {l, h} · {h} · {H, R} 표 · {like} 초상 · {basis} 잰 값을 적을 부위 · {more, L} 펼쳐 보기 */
 export function compose(shape) {
-  const F = FORM[shape.form], hit = []; // hit: 풀이할 구절이 있는 모양
-  for (const [p, P] of Object.entries(PART)) for (const [k, o] of Object.entries(P.s)) if (o[shape[k]]) hit.push({ p, k, v: shape[k], ...o[shape[k]] });
+  const F = FORM[shape.form], hit = hits(shape);
   const at = p => hit.filter(x => x.p === p), S = [], add = (t, s, L, fold) => { L = L.filter(Boolean); if (L.length) S.push({ t, s, L, fold }); };
   const when = (...k) => hit.filter(x => k.includes(x.k)).map(x => WHEN[x.k]?.[x.v]).filter(Boolean).join(' ');
   // 세 낱말: 바탕의 덕과, 여러 부위가 함께 가리키는 결 둘

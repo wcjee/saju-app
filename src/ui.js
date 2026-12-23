@@ -1,6 +1,8 @@
 import * as C from './core.js';
 import * as R from './rules.js';
 import * as T from './text.js';
+import * as TOTAL from './total.js';
+import { FORM } from './facetext.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
 import { make as makeFace } from './faceui.js';
@@ -127,7 +129,7 @@ async function savePerson() {
 }
 
 // ---------- 사주 화면 공통 ----------
-const TABS = [['chart', '원국'], ['reading', '풀이'], ['day', '오늘'], ['luck', '대운'], ['year', '연운'], ['match', '궁합']];
+const TABS = [['chart', '원국'], ['reading', '풀이'], ['total', '총괄'], ['day', '오늘'], ['luck', '대운'], ['year', '연운'], ['match', '궁합']];
 const tabs = (id, on) => `<nav class="tabs" aria-label="보기">${TABS.map(([k, t]) => `<a href="#/p/${id}/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 function pillars(P) {
   const d = P[2][0], nm = ['시주', '일주', '월주', '연주'];
@@ -200,6 +202,17 @@ function dayView(p, r, i, s) { // 오늘의 운세. 날짜는 자정에 바뀜
   return `<div class="year e${e}"><div class="hj">${z[0]}<br>${z[1]}</div><div><div>${n === n0 ? '오늘의 운세' : `${D[0]}년`}</div><b style="font-size:32px;margin:4px 0 10px">${D[1]}월 ${D[2]}일 ${C.weekday(...D)}요일</b>${t.line}<br>${T.total(t.total, 'day')}</div></div><div class="ynav">${a(n - 1, -1)}${n !== n0 ? a(n0, 0) : ''}${a(n + 1, 1)}</div>`
     + paras(t.paras) + sec(note('오늘의 운세 기준은 초안임', '확정한 해석기준서에는 하루 운세 규칙이 없어 대운·연운과 같은 방법을 그날에 적용함. 큰 결정은 하루 운세로 정하지 않는 것이 좋음'))
     + fold('전문 용어로 본 근거', rows([['그날의 간지(일진)', `${C.kor(z)} ${hj(z)}`], ['십신', `${R.god(J.d, z[0])} · ${R.godZ(J.d, z[1])}`]]), judgeTable(t, z), rows(R.against(P, z, '일진'))) + GLOSS() + AI + aiBox(p, 'day', x, ds);
+}
+/** 사주·관상·손금을 합친 총괄 풀이. 관상과 손금은 이 사람에게 보관한 가장 나중 기록을 씀 */
+function totalView(p, r, i) {
+  const x = r.list[i], c = x.chart, L = c.luck, P = c.pillars, t = C.nowReal(), f = FACE.last(p.id), h = PALM.last(p.id), n = C.luckAt(L, t), D = C.parts(t), y = C.sajuYearNow(t) + (D[1] === 12 ? 1 : 0), m = L ? C.luckAt(L, C.ipchun(y)) : -1, need = [!f && ['face', '관상'], !h.length && ['palm', '손금']].filter(Boolean);
+  const S = TOTAL.compose({ P, face: f?.shape, palms: h, now: { luck: n >= 0 ? L.list[n].gz : null, next: L && n >= 0 ? L.list[n + 1] : null, y, year: y <= 2051 ? C.yearPillar(y) : null, yearLuck: m >= 0 ? L.list[m].gz : null, age: D[0] - x.date[0] + 1 } });
+  return sec(`<div class="have">${[['사주', true], ['관상', !!f], ['손금', h.length > 0]].map(([k, ok]) => `<span class="${ok ? 'on' : ''}">${k} ${ok ? '넣음' : '아직 없음'}</span>`).join('')}</div>`, need.length ? `<p class="s">${need.map(k => k[1]).join('과 ')}을 보면 이 글에 저절로 더해짐. 지금은 있는 것만으로 풀이함.</p><div class="row2">${need.map(([k, w]) => `<button class="btn line" data-act="tgo" data-v="${k}" data-k="${p.id}">${w} 보기</button>`).join('')}</div>` : '', f && !FORM[f.shape.form] ? '<p class="s">관상에서 얼굴형을 고르지 않아 "마음과 얼굴이 만나는 자리"는 빠짐. 얼굴형을 골라 다시 보관하면 더해짐.</p>' : '', x.unknown ? '<p class="s">출생시각을 몰라 시주 없이 풀이함.</p>' : '')
+    + FACE.lay(S) + GLOSS() + `<div class="ai">${TOTAL.END}</div>`;
+}
+function totalList() { // 관상·손금 메뉴의 총괄: 사람을 고름
+  const L = people();
+  return `${head('관상·손금')}<div class="body">${sec(FACE.kinds('total'), note('사주·관상·손금을 합친 풀이입니다', '재미로 보는 글이며 앞날을 알 수 없습니다. 관상이나 손금이 아직 없어도 있는 것만으로 볼 수 있습니다.'), h2('누구의 총괄 풀이를 볼까요'), L.length ? '' : '<p class="s">인물을 먼저 저장해야 함</p>')}${L.map(p => `<a class="person" href="#/p/${p.id}/total"><div><b>${esc(p.name)}</b> <span class="r">${esc(p.rel)}</span><div class="b">${['사주', FACE.last(p.id) && '관상', PALM.last(p.id).length && '손금'].filter(Boolean).join(' · ')}</div></div>${ic('next', 20)}</a>`).join('')}</div>${foot('face')}`;
 }
 let kind = {};
 function matchView(p, r, i, oid) {
@@ -388,11 +401,11 @@ function render(keep) {
     const p = DB.get(b), r = calc(p), i = chosen(p, r); cur = b; if (c !== 'luck') luckSel = null;
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
-    else { const v = { chart: chartView, reading: readingView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
-  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
+    else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
+  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
-  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'face' || a === 'palm' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
+  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'face' || a === 'palm' || a === 'total' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
@@ -416,7 +429,7 @@ document.addEventListener('change', async e => {
 const coin3 = () => { const u = crypto.getRandomValues(new Uint8Array(1))[0]; return 6 + (u & 1) + (u >> 1 & 1) + (u >> 2 & 1); };
 const val = s => $('.page ' + s)?.value || '';
 const ACT = {
-  ...FACE.act, ...PALM.act,
+  ...FACE.act, ...PALM.act, tgo: d => { (d.v === 'face' ? FACE : PALM).setWho(d.k); location.hash = '#/' + d.v; },
   key: d => key(d.n), forgot: async () => { if (confirm('이 기기의 자료를 모두 지우고 처음부터 시작함. 합쳐 둔 파일이 있으면 합치기 암호로 되살릴 수 있음. 지울까요?')) { await DB.wipe(); isNew = true; lockMsg = ''; lockView(); } },
   place: d => { const p = PLACES[d.i]; form.place = { name: `${p[0]} ${p[1]}`, lon: p[2] }; form.pq = form.place.name; render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await DB.remove(id); location.hash = '#/people'; } },

@@ -1,6 +1,6 @@
 // 손금: 손을 찾아 바르게 세울 점을 주고, 사용자가 고른 모양의 문장을 고름(손금기준서). 선은 앱이 읽지 않음. 사진은 기기 밖으로 보내지 않음.
 import { getModel, wasm } from './face.js';
-export const STD = '2612231146';
+export const STD = '2612231523';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', HASH = 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
 let lm = null;
 export const load = () => lm ||= (async () => {

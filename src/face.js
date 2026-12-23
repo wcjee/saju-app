@@ -1,5 +1,5 @@
-// 관상: 얼굴의 점에서 모양을 잼(관상기준서 2612231457). 사진은 기기 밖으로 보내지 않음.
-export const STD = '2612231457';
+// 관상: 얼굴의 점에서 모양을 잼(관상기준서 2612231523). 사진은 기기 밖으로 보내지 않음.
+export const STD = '2612231523';
 let lm = null;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', HASH = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff', CACHE = 'sajuface-1';
 const hex = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -91,4 +91,4 @@ export const LIKE = {
   mouth: { big: ['barton', 'lincoln'], small: ['yun'] }, lips: { full: ['seojs', 'booker'], even: ['yu'] }, lip: { up: ['song', 'barton'] }, chin: { round: ['yun'], square: ['booker'] }, ear: { lobe: ['yu', 'lincoln'], clear: ['seojs', 'leegs'], high: ['yichae', 'choesj'] },
 };
 /** 근거를 적는 말 */
-export const cite = ([q, b]) => `${q} · 신상전편(고금도서집성 예술전 ${b}권)`;
+export const cite = ([q, b]) => typeof b === 'string' ? `${q} · ${b}` : `${q} · 신상전편(고금도서집성 예술전 ${b}권)`;
