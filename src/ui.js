@@ -2,6 +2,7 @@ import * as C from './core.js';
 import * as R from './rules.js';
 import * as T from './text.js';
 import * as TOTAL from './total.js';
+import * as W from './want.js';
 import { FORM } from './facetext.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
@@ -75,10 +76,16 @@ const listView = () => `${head('인물', null, `<a class="ib dark" href="#/add" 
 
 // ---------- 인물 입력 ----------
 let form = null;
-const blank = () => ({ name: '', rel: '가족', sex: '', cal: '', y: '', m: '', d: '', leap: '', noTime: false, h: '', mi: '', corrected: false, place: null, pq: '', noPlace: false, memo: '' });
-const toForm = p => ({ id: p.id, name: p.name, rel: p.rel, sex: p.sex, ...p.date, leap: p.date.leap || '', ...p.time, h: p.time.h ?? '', mi: p.time.mi ?? '', place: p.place, pq: p.place?.name || '', noPlace: !p.place, memo: p.memo || '' });
+const blank = () => ({ name: '', rel: '가족', sex: '', cal: '', y: '', m: '', d: '', leap: '', noTime: false, h: '', mi: '', corrected: false, place: null, pq: '', noPlace: false, memo: '', want: {} });
+const toForm = p => ({ id: p.id, name: p.name, rel: p.rel, sex: p.sex, ...p.date, leap: p.date.leap || '', ...p.time, h: p.time.h ?? '', mi: p.time.mi ?? '', place: p.place, pq: p.place?.name || '', noPlace: !p.place, memo: p.memo || '', want: { ...p.want } });
 const int = v => String(v).trim() === '' ? NaN : Number(v);
 const fb = () => ({ cal: form.cal, y: int(form.y), m: int(form.m), d: int(form.d), leap: form.leap || null, noTime: form.noTime, h: int(form.h), mi: int(form.mi), corrected: form.corrected });
+const ageNow = born => W.ageOf(born, C.parts(C.nowReal()));
+const formAge = () => { if (!form.cal || !form.y || !form.m || !form.d) return null; const q = C.solarDates(fb(), today()); return q.error || !q.dates.length ? null : ageNow(q.dates[0].date); };
+const wantBox = () => { // 나이에 맞는 다섯 가지를 먼저 체크해 둠
+  const a = formAge(); if (a === null) return '<p class="s">위에 출생일을 넣으면 나이에 맞는 다섯 가지가 저절로 체크됨</p>'; const D = W.defaults(a);
+  return `<p class="s">만 ${a}세라 ${W.group(a)}의 관심 순위 1~5위를 먼저 체크해 둠. 더 보고 싶은 것을 체크하면 풀이에 함께 나옴.</p><div class="want">${[...D, ...Object.keys(W.ITEMS).filter(k => !D.includes(k))].map(k => `<label class="chk"><input type="checkbox" data-want="${k}" ${W.isOn(a, form.want, k) ? 'checked' : ''}><span>${W.ITEMS[k]}${D.includes(k) ? `<small>${D.indexOf(k) + 1}위</small>` : ''}</span></label>`).join('')}</div>`;
+};
 const needLeap = () => form.cal && form.cal !== 'solar' && C.hasLeap(int(form.y), int(form.m));
 function formDate() { // 다른 달력의 날짜와 요일
   if (!form.y || !form.m || !form.d || !form.cal) return '';
@@ -104,6 +111,8 @@ ${sec(h2('출생일'), seg('f.cal', [['solar', '양력'], ['lunar', '음력'], [
 <div class="gap"></div>
 ${sec(h2('출생시각'), form.noTime ? '' : `<div class="row2">${inp('h', '시(0~23)', num + ' maxlength="2"')}${inp('mi', '분', num + ' maxlength="2"')}</div><p class="s">당시 시계에 보이던 시각을 그대로 넣음. 표준시와 서머타임은 앱이 보정함. 오후 3시는 15로 넣음.</p>`, chk('noTime', '출생시각 모름', '시주를 만들지 않고 연·월·일주만 풀이함'), form.noTime ? '' : chk('corrected', '이미 보정한 시각', '서머타임과 태양시를 모두 반영한 시각일 때만 고름'))}
 <div class="gap"></div>
+${sec(h2('궁금한 운세', '여러 개 고를 수 있음'), `<div id="want" class="wantbox">${wantBox()}</div>`)}
+<div class="gap"></div>
 ${sec(form.noPlace ? '' : inp('pq', '출생지(시·군·구)', 'placeholder="예: 유성구, 강릉시"'), form.noPlace || form.place ? '' : '<p class="xs">글자를 넣은 뒤 아래에 나오는 목록에서 골라야 함</p>', `<div id="fplace">${placeBox()}</div>`, chk('noPlace', '출생지 모름', '태양시 보정 없이 계산함. 해외 출생은 지원하지 않음'), `<div class="f"><label for="i-memo">메모</label><textarea id="i-memo" rows="2" data-in="f.memo">${esc(form.memo)}</textarea></div>`, `<div id="ferr"></div>`, `<button class="btn" data-act="saveperson">확인하고 저장</button>`, form.id ? `<button class="btn red" data-act="delperson">이 사람 삭제</button>` : '')}</div>${foot('people')}`;
 function formError() {
   if (!form.name.trim()) return ['#i-name', '이름을 넣어야 함']; if (!form.sex) return ['[data-seg="f.sex"]', '성별을 골라야 함'];
@@ -124,7 +133,7 @@ function markErr(sel, msg) { // 빈 칸 바로 아래에 알리고 그 칸으로
 async function savePerson() {
   const e = formError(); clearErr(); if (e) { markErr(...e); return; }
   const b = fb(), q = C.solarDates(b, today()), L = needLeap(), id = form.id || DB.uid();
-  await DB.put('person', id, { name: form.name.trim(), rel: form.rel, sex: form.sex, date: { cal: b.cal, y: b.y, m: b.m, d: b.d, leap: b.cal === 'solar' ? null : L ? b.leap : 'no', solar: q.dates.map(D => C.fmtDate(D.date)) }, time: b.noTime ? { noTime: true } : { noTime: false, h: b.h, mi: b.mi, corrected: b.corrected }, place: form.noPlace ? null : form.place, memo: form.memo.trim(), std: C.STANDARD });
+  await DB.put('person', id, { name: form.name.trim(), rel: form.rel, sex: form.sex, date: { cal: b.cal, y: b.y, m: b.m, d: b.d, leap: b.cal === 'solar' ? null : L ? b.leap : 'no', solar: q.dates.map(D => C.fmtDate(D.date)) }, time: b.noTime ? { noTime: true } : { noTime: false, h: b.h, mi: b.mi, corrected: b.corrected }, place: form.noPlace ? null : form.place, memo: form.memo.trim(), want: W.tidy(ageNow(q.dates[0].date), form.want), std: C.STANDARD });
   form = null; toast('저장함'); location.hash = `#/p/${id}/chart`;
 }
 
@@ -172,10 +181,17 @@ ${M && p.place && !p.time.corrected ? sec(h2('방식별 비교'), `<table><thead
 ${sec(`<p class="xs">계산기준서 ${C.STANDARD} 판 적용</p>`)}</div>${foot('chart')}`;
 }
 const yongRow = (t, e, g, s) => `<div class="yong"><div class="tile e${e}">${E[e]}</div><div><b>${t}</b><div class="s">${g} · ${s}</div></div></div>`;
+/** 지금 대운과 볼 해. 12월에는 다음 해를 봄(연운 화면과 같음) */
+function nowOf(x) { const L = x.chart.luck, t = C.nowReal(), D = C.parts(t), y = C.sajuYearNow(t) + (D[1] === 12 ? 1 : 0), n = C.luckAt(L, t), m = L ? C.luckAt(L, C.ipchun(y)) : -1; return { y, year: y <= 2051 ? C.yearPillar(y) : null, luck: n >= 0 ? L.list[n].gz : null, yearLuck: m >= 0 ? L.list[m].gz : null }; }
+function wantView(p, x, J) {
+  const a = ageNow(x.date), K = W.picked(a, p.want), now = nowOf(x), go = `<a class="link" href="#/edit/${p.id}"><span>궁금한 운세 고르기</span>${ic('next', 22)}</a>`;
+  if (!K.length) return sec(h2('궁금한 운세'), '<p class="s">고른 항목이 없음</p>', go);
+  return sec(h2('궁금한 운세부터 보기', `만 ${a}세`), `<p class="s">${W.group(a)}의 관심 순위대로 보여주고, 더 고른 것은 그 뒤에 둠.</p>`, go) + W.compose(x.chart.pillars, J, K, a, now).map(w => `<section class="sec" data-w="${w.k}">${h2(w.title)}${w.paras.map(q => (w.stop ? '' : `<h3>${q.title}</h3>`) + para(q)).join('')}${w.k === 'year' && !w.stop ? `<a class="link" href="#/p/${p.id}/year/${now.y}"><span>${now.y}년 자세히 보기</span>${ic('next', 22)}</a>` : ''}</section>`).join('') + '<div class="gap"></div>';
+}
 function readingView(p, r, i) {
   const c = r.list[i].chart, P = c.pillars, J = R.judge(P), D = R.el(J.d), g = R.gyeok(P), t = T.reading(P, J), inn = R.inner(P), yn = b => b ? 1 : 0;
   return `<section class="sec dark"><div><div style="font-size:15px">한마디로 보면</div><div style="font-size:26px;font-weight:700;line-height:1.35">${T.EASY[J.grade][0]}</div></div></section>`
-    + paras(t.filter(x => !x.topic)) + sec(h2('분야별로 보기'), t.filter(x => x.topic).map(x => `<details><summary>${x.title}</summary><div>${para(x)}</div></details>`).join(''))
+    + wantView(p, r.list[i], J) + sec(h2('종합 풀이')) + paras(t.filter(x => !x.topic)) + sec(h2('분야별로 보기'), t.filter(x => x.topic).map(x => `<details><summary>${x.title}</summary><div>${para(x)}</div></details>`).join(''))
     + fold('전문 용어로 본 근거', h2('강약 판정', J.grade), `<div class="grade light">${R.GRADES.map((x, n) => `<div class="${n === J.s ? 'on' : ''}">${x}</div>`).join('')}</div>`, rows([[`득령 ${yn(J.a)}점`, `월지 ${hj(P[1][1])}는 ${R.groupOf(R.godZ(J.d, P[1][1]))}`], [`득지 ${yn(J.b)}점`, `무거운 뿌리 ${J.main}개, 가벼운 뿌리 ${J.sub}개`], [`득세 ${yn(J.c)}점`, `${J.total}글자 중 비겁·인성 ${J.k}개`], [`보정 ${J.adj}점`, `합계 ${J.sum}점`]]), inn.warn.length ? `<p class="s">월지나 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="xs">등급 점수는 이 앱의 기준서에서 정한 값이며 고전에 있는 점수가 아님</p>', h2('방법별 용신', '하나로 합치지 않음'), `<div>${J.eok.map((e, n) => yongRow(`억부 용신 · ${E[e]}`, e, R.REL[J.ek[n]], R.where(P, e))).join('')}${J.jo.map(e => yongRow(`조후 용신 · ${E[e]}`, e, R.REL[(e - D + 5) % 5], R.where(P, e))).join('')}${g.map(x => x.sang.length ? x.sang.map(s => yongRow(`격국 · ${x.name}`, s.e, `상신 후보 ${s.rel}`, R.where(P, s.e))).join('') : `<div class="yong"><div><b>격국 · ${x.name}</b><div class="s">월지 밖에서 쓰임을 찾음. 상신 후보는 자동으로 고르지 않음</div></div></div>`).join('')}</div>`, J.cmp === '상충' ? note('억부와 조후가 상충함', '서로 극하는 관계임. 요약은 억부를 기준으로 하고 두 관점을 함께 적음') : J.cmp ? `<p class="s">억부와 조후: ${J.cmp}</p>` : '<p class="s">봄·가을 출생의 조후 용신은 아직 정하지 않음.</p>', J.s >= 2 && J.why.includes(0) ? `<p class="s">다른 견해: 비겁이 많을 때 식상(${E[(D + 1) % 5]})으로 기운을 빼는 것으로도 봄.</p>` : '')
     + GLOSS() + AI + aiBox(p, 'reading', r.list[i]);
 }
@@ -314,10 +330,10 @@ ${!sy.pass ? sec(h2('PC·휴대폰 자료 합치기'), '<p class="s">구글 드�
 <div class="gap"></div>${sec(h2('계산 기준'), '<b style="font-size:16px">밤 11시~자정 출생의 일주</b>', seg('zi', [['0', '자정에 바뀜'], ['1', '밤 11시에 바뀜']], s.set.zi ? '1' : '0'), '<b style="font-size:16px">태양시 대표값</b>', seg('mode', [['sun', '진태양시'], ['lon', '경도만'], ['none', '안 함']], s.set.mode), '<p class="s">고르지 않은 방식도 결과가 다르면 원국 화면에 함께 표시함.</p>')}
 <div class="gap"></div>${sec(h2('AI 상세 풀이', '선택 기능'), s.ai.key ? `<p class="s">API 키가 들어 있음(끝 4자리 ${esc(s.ai.key.slice(-4))}). 키는 암호화하여 이 기기에만 두고 합치기 파일에 넣지 않음.</p><button class="btn soft" data-act="delkey">키 지우기</button>` : '<div class="f"><label for="ak">Claude API 키</label><input id="ak" type="password" autocomplete="off" placeholder="sk-ant-..."></div><button class="btn line" data-act="setkey">키 저장</button>', '<p class="s">쓸 때마다 Anthropic에 사용료를 냄. 간지·괘와 판정값, 질문 분야만 보내며 Anthropic이 30일 동안 보관함. 콘솔에서 월 사용 한도를 정해 두는 것이 좋음.</p>')}
 <div class="gap"></div>${sec(h2('보안'), rows([['자료 암호화', '켜짐(AES-256)'], ['자동 잠금', '화면을 떠나고 3분 뒤']]), '<details><summary>비밀번호 바꾸기</summary><div><div class="f"><label for="p0">지금 비밀번호</label><input id="p0" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label for="p1">새 비밀번호 6자리</label><input id="p1" type="password" inputmode="numeric" maxlength="6"></div><button class="btn line" data-act="chpin">바꾸기</button></div></details>', '<button class="btn soft" data-act="lock">지금 잠그기</button>', '<p class="s">비밀번호를 잊으면 이 기기의 자료를 열 방법이 없음. 자료를 자주 합쳐 두면 합치기 암호로 되살릴 수 있음.</p>')}
-<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', '2612231134'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0).</p></div></details>')}</div>${foot('data')}`;
+<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', '2612231134'], ['관심운세기준서', W.STD + ' 초안'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0). 궁금한 운세 순위: 엠브레인 조사(만 19~59세, 2022년 1월 보도)와 알바천국 조사(10~30대 회원 1,608명, 2017년 12월).</p></div></details>')}</div>${foot('data')}`;
 };
-const FN = { name: '이름', rel: '관계', sex: '성별', date: '출생일', time: '출생시각', place: '출생지', memo: '메모', pick: '고른 결과', _del: '삭제 여부' };
-const fv = (k, v) => k === 'date' ? `${CAL[v.cal]} ${C.fmtDate([v.y, v.m, v.d])}${v.leap === 'yes' ? '(윤달)' : ''}` : k === 'time' ? (v.noTime ? '모름' : `${two(v.h)}:${two(v.mi)}${v.corrected ? ' (보정한 시각)' : ''}`) : k === 'place' ? (v ? v.name : '모름') : k === 'sex' ? (v === 'm' ? '남' : '여') : k === '_del' ? (v ? '삭제함' : '남겨 둠') : typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : v || '(비어 있음)';
+const FN = { name: '이름', rel: '관계', sex: '성별', date: '출생일', time: '출생시각', place: '출생지', memo: '메모', pick: '고른 결과', want: '궁금한 운세', _del: '삭제 여부' };
+const fv = (k, v) => k === 'date' ? `${CAL[v.cal]} ${C.fmtDate([v.y, v.m, v.d])}${v.leap === 'yes' ? '(윤달)' : ''}` : k === 'time' ? (v.noTime ? '모름' : `${two(v.h)}:${two(v.mi)}${v.corrected ? ' (보정한 시각)' : ''}`) : k === 'place' ? (v ? v.name : '모름') : k === 'sex' ? (v === 'm' ? '남' : '여') : k === '_del' ? (v ? '삭제함' : '남겨 둠') : k === 'want' ? Object.entries(v).map(([n, on]) => `${W.ITEMS[n] || n} ${on ? '더함' : '뺌'}`).join(', ') || '나이별 기본 다섯 가지' : typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : v || '(비어 있음)';
 function mergeView() {
   const A = DB.S.conflicts; return `${head('다르게 고친 내용', '#/data', '', A.length + '건')}<div class="body">${A.length ? sec('<p class="p">두 기기에서 서로 다르게 고침. 남길 내용을 고르기 전에는 덮어쓰지 않음.</p>') : sec('<p class="p">고를 내용이 없음</p>')}${A.map((c, i) => { const r = DB.S.recs[c.id], m = r.f[c.k] || { v: false, t: 0 }, n = r.f.name?.v || r.f.q?.v || '기록'; return sec(h2(`${esc(n)} · ${FN[c.k] || '내용'}`), `<button class="opt" data-act="keep" data-i="${i}" data-o="0"><span><small>이 기기 · ${when(m.t)}</small><b>${esc(fv(c.k, m.v))}</b></span>남기기</button><button class="opt" data-act="keep" data-i="${i}" data-o="1"><span><small>${esc(c.from.name)} · ${when(c.other.t)}</small><b>${esc(fv(c.k, c.other.v))}</b></span>남기기</button>`, ['date', 'time', 'place', 'sex'].includes(c.k) ? '<p class="s">고른 값으로 사주를 다시 계산함</p>' : ''); }).join('')}</div>${foot('data')}`;
 }
@@ -418,11 +434,12 @@ document.addEventListener('input', e => {
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
   else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
-    form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } clearErr(); }
+    form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); } clearErr(); }
 });
 document.addEventListener('change', async e => {
   const t = e.target; if (t.dataset.face) FACE.change(t); if (t.dataset.palm) PALM.change(t);
   if (t.dataset.chk) { form[t.dataset.chk] = t.checked; if (t.dataset.chk === 'noPlace' && t.checked) { form.place = null; form.pq = ''; } render(true); }
+  if (t.dataset.want) form.want[t.dataset.want] = t.checked;
   if (t.dataset.pick) { await DB.put('person', cur, { pick: t.dataset.pick }); render(true); }
   if (t.id === 'pullf' && t.files.length) { const fs = await Promise.all([...t.files].map(f => f.text())), a = []; t.value = ''; toast('합치는 중'); fs.sort((x, y) => (DB.peek(x)?.at || 0) - (DB.peek(y)?.at || 0)); for (const f of fs) a.push(await DB.importText(f)); report(a); render(true); }
 });
@@ -446,7 +463,7 @@ const ACT = {
   keep: async d => { await DB.settle(+d.i, d.o === '1'); render(true); }, install: async () => { const p = prompt; prompt = null; await p.prompt(); render(true); },
 };
 const SEG = {
-  rel: v => { flt.rel = v; render(true); }, leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
+  rel: v => { flt.rel = v; render(true); }, leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
   yitab: v => { location.hash = v === 'heluo' ? '#/yi/heluo' : '#/yi/cast'; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
 };
@@ -455,7 +472,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-seg]'); if (!b) return;
   try {
     if (b.dataset.act) await ACT[b.dataset.act](b.dataset);
-    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { clearErr(); form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); } } else if (s.startsWith('fp.')) FACE.pick(s.slice(3), v, b); else if (s.startsWith('pp.')) PALM.pick(s.slice(3), v, b); else await SEG[s](v, b); }
+    else { const s = b.dataset.seg, v = b.dataset.v; if (s.startsWith('f.')) { clearErr(); form[s.slice(2)] = v; press(b); if (s === 'f.cal') { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); } } else if (s.startsWith('fp.')) FACE.pick(s.slice(3), v, b); else if (s.startsWith('pp.')) PALM.pick(s.slice(3), v, b); else await SEG[s](v, b); }
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
