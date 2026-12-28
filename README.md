@@ -1,6 +1,6 @@
 # 사주풀이
 
-혼자 쓰는 사주·주역·관상·손금 앱의 소스 코드임. 설치형 웹 앱(PWA)이며 서버가 없음. 입력한 자료는 기기 안에 암호화하여 저장하고 이 저장소에는 올리지 않음. 시험에 쓴 출생정보는 모두 가상임.
+혼자 쓰는 사주·주역·타로·관상·손금 앱의 소스 코드임. 설치형 웹 앱(PWA)이며 서버가 없음. 입력한 자료는 기기 안에 암호화하여 저장하고 이 저장소에는 올리지 않음. 시험에 쓴 출생정보는 모두 가상임.
 
 - `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더)
 - `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
@@ -14,6 +14,7 @@
 - 관상 구절: 흠정고금도서집성 예술전 제631~634권의 신상전편(중국어 위키문헌 전사본). 풀이 문장은 src/facetext.js와 src/facewhy.js, 엮는 규칙은 src/faceread.js. 옛 초상: PORTRAITS.md
 - 손금 풀이의 근거: Cheiro, Palmistry for All(1916), Leo Markun, What You Should Know About Palmistry(1927), 프로젝트 구텐베르크
 - 얼굴·손 찾기: MediaPipe Tasks Vision 0.10.21(Google, Apache License 2.0). 모델은 구글의 공식 주소에서 기기가 직접 받음
+- 타로 그림: 1909년 William Rider & Son 판(그림 Pamela Colman Smith, 보호기간 끝남), Holly Voley 스캔을 Taro's Tarot(tarostarot.com)에서 받아 테두리를 자름. 원전의 뜻: A. E. Waite, The Pictorial Key to the Tarot(1911). 풀이 문장은 src/tarotdata.js
 - 한자 글꼴: Noto Serif KR(SIL Open Font License 1.1)
 
 풀이는 AI가 작성한 참고용이며 계산과 해석의 정확성을 보증하지 않음.

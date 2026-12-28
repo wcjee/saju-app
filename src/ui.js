@@ -9,6 +9,8 @@ import * as DB from './store.js';
 import * as G from './drive.js';
 import { make as makeFace } from './faceui.js';
 import { make as makePalm } from './palmui.js';
+import { make as makeTarot } from './tarotui.js';
+import { STD as TAROT } from './tarot.js';
 import { refuse } from './banned.js';
 import { findPlaces } from './places.js';
 import YI from '../data/yi.json' with { type: 'json' };
@@ -34,7 +36,7 @@ const seg = (name, opts, on) => `<div class="seg ${name === 'kind' || opts.lengt
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
-const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역', '#/yi'], ['face', '관상·손금', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
+const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역·타로', '#/yi'], ['face', '관상·손금', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
 const para = x => `<div class="para">${x.items ? `<ul class="todo">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p class="p">${esc(x.text)}</p>`}${chips(x.basis)}</div>`;
 const fold = (t, ...a) => sec(`<details><summary>${t}</summary><div>${a.join('')}</div></details>`);
 const TERM = [['오행', '세상의 기운을 나무(목)·불(화)·흙(토)·쇠(금)·물(수) 다섯으로 나눈 것'], ['일간', '태어난 날의 윗글자. 사주에서 나를 뜻함'], ['일지', '태어난 날의 아랫글자. 가까운 사람과 지내는 모습을 봄'], ['천간·지지', '간지의 윗글자와 아랫글자. 위는 겉으로 드러나는 일, 아래는 바탕이 되는 마음으로 봄'], ['십신', '나와 다른 글자의 사이를 열 가지로 부르는 이름. 아래 열 가지임'], ...Object.entries(T.SHORT), ['억부', '타고난 힘의 세기를 보고 넘치면 덜고 모자라면 채우는 방법'], ['조후', '태어난 계절을 보고 추우면 따뜻하게, 더우면 시원하게 맞추는 방법'], ['용신', '균형을 잡는 데 도움이 되는 기운'], ['격국', '태어난 달의 기운으로 본 역할의 틀'], ['대운', '10년마다 바뀌는 흐름'], ['연운', '한 해의 흐름'], ['일진', '그날의 간지'], ['합·충', '두 글자가 서로 끌리는 것을 합, 마주 부딪치는 것을 충이라고 함']];
@@ -269,6 +271,7 @@ async function runAI() {
   if (k === 'day') { nm = '오늘의 운세'; data = { 원국: packJ(P), 일진: packL(P, C.gz(C.dayIdx(C.dayNo(...a.split('-').map(Number)) * 1440)), '일진') }; }
   if (k === 'match') { const Q = B.chart.pillars, M = R.pairJudge(P, Q); nm = `두 사람의 관계(${a.split('|')[1]})`; const s = z => z.map(t => `${t.how} ${E[t.y]} ${t.lv}`); data = { 관계의종류: a.split('|')[1], 첫째: packJ(P), 둘째: packJ(Q), 일간관계: M.gan, 첫째가볼때: M.ab, 둘째가볼때: M.ba, 일지관계: M.ji, 첫째용신의채움: s(M.s1), 둘째용신의채움: s(M.s2) }; }
   if (k === 'yi') { nm = '주역점'; data = x.pack; }
+  if (k === 'tarot') { nm = '타로 카드'; data = x.pack; }
   if (k === 'heluo') { nm = '하락이수'; data = x.pack; }
   const id = aiId(p, k, x, a), step = s => { busy = s; const b = $('#aibusy'); if (b) b.textContent = s + '…'; };
   busy = '준비하는 중'; render(true);
@@ -282,7 +285,7 @@ const HX = Object.fromEntries(YI.map(h => [h[0], h])), LN = (b, n) => n === 0 ? 
 const hexa = (b, mv = []) => `<div class="hexa" role="img" aria-label="${HX[b][2]}괘">${[5, 4, 3, 2, 1, 0].map(i => `<div class="${b[i] === '1' ? 'y' : 'n'} ${mv.includes(i + 1) ? 'm' : ''}"></div>`).join('')}</div>`;
 const hexcol = (b, mv, t, s = '') => `<div class="hexcol"><b>${t}</b>${hexa(b, mv)}<div>${hj(HX[b][1])}<br>${HX[b][2]}괘<br>위 ${R.TRIK[R.triOf(b.slice(3))]} · 아래 ${R.TRIK[R.triOf(b.slice(0, 3))]}${s ? '<br>' + s : ''}</div></div>`;
 const gist = (b, n) => HX[b][4][n];
-const yitabs = on => `<div style="padding:0 20px 8px">${seg('yitab', [['heluo', '하락이수'], ['cast', '주역점']], on)}</div>`;
+const yitabs = on => `<div style="padding:0 20px 8px">${seg('yitab', [['heluo', '하락이수'], ['cast', '주역점'], ['tarot', '타로']], on)}</div>`;
 const FIELDS = ['일', '관계', '배움', '생활'];
 let ask = { q: '', field: '일', how: 'hand', v: [] };
 const YN = { 6: '6 노음', 7: '7 소양', 8: '8 소음', 9: '9 노양' };
@@ -291,7 +294,7 @@ const same = q => { const n = s => s.replace(/[\s?.,!]/g, ''); return n(q) ? DB.
 const sameBox = () => { const s = same(ask.q); return s.length ? note(`같은 질문의 기록 ${s.length}건`, '거듭 묻기보다 앞선 결과를 먼저 보는 것이 좋음<br>' + s.map(r => `<a href="#/oracle/${r.id}" style="text-decoration:underline">${new Date(r.at).toLocaleDateString('ko-KR')} ${HX[R.castRead(r.v).a][2]}괘</a>`).join('<br>')) : ''; };
 function askView() {
   const L = DB.list('yi').sort((a, b) => b.at - a.at);
-  return `${head('주역')}${yitabs('cast')}<div class="body">${sec(`<div class="f"><label for="qq">한 번에 한 가지만 묻기</label><textarea id="qq" rows="3" data-in="ask" placeholder="예: 이번 일을 어떤 방식으로 진행하는 것이 좋은가">${esc(ask.q)}</textarea></div>`, `<div id="same">${sameBox()}</div>`, `<div class="f"><div class="l">질문 분야</div>${seg('field', FIELDS.map(x => [x, x]), ask.field)}</div>`, '<p class="s">질병, 수명, 투자 수익, 합격, 소송 결과는 주역으로 판단하지 않는 내용입니다. 질문은 이 앱 안에만 저장하고 AI에는 분야와 괘만 보냄.</p>')}<div class="gap"></div><section class="sec" id="cast">${castBox()}</section>${L.length ? sec(h2('지난 기록', L.length + '건')) + L.map(r => { const c = R.castRead(r.v); return `<a class="person" href="#/oracle/${r.id}"><div><b>${esc(r.q)}</b><div class="b">${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.field} · ${HX[c.a][2]}${c.n ? ' → ' + HX[c.b][2] : ''}</div></div>${ic('next', 20)}</a>`; }).join('') : ''}</div>${foot('yi')}`;
+  return `${head('주역·타로')}${yitabs('cast')}<div class="body">${sec(`<div class="f"><label for="qq">한 번에 한 가지만 묻기</label><textarea id="qq" rows="3" data-in="ask" placeholder="예: 이번 일을 어떤 방식으로 진행하는 것이 좋은가">${esc(ask.q)}</textarea></div>`, `<div id="same">${sameBox()}</div>`, `<div class="f"><div class="l">질문 분야</div>${seg('field', FIELDS.map(x => [x, x]), ask.field)}</div>`, '<p class="s">질병, 수명, 투자 수익, 합격, 소송 결과는 주역으로 판단하지 않는 내용입니다. 질문은 이 앱 안에만 저장하고 AI에는 분야와 괘만 보냄.</p>')}<div class="gap"></div><section class="sec" id="cast">${castBox()}</section>${L.length ? sec(h2('지난 기록', L.length + '건')) + L.map(r => { const c = R.castRead(r.v); return `<a class="person" href="#/oracle/${r.id}"><div><b>${esc(r.q)}</b><div class="b">${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.field} · ${HX[c.a][2]}${c.n ? ' → ' + HX[c.b][2] : ''}</div></div>${ic('next', 20)}</a>`; }).join('') : ''}</div>${foot('yi')}`;
 }
 const RULE = ['변효가 없으면 본괘의 괘사를 읽음', '변효가 1개이면 본괘의 그 효사를 읽음', '변효가 2개이면 본괘의 두 효사를 읽고 위쪽 효를 중심으로 봄', '변효가 3개이면 두 괘의 괘사를 함께 읽음. 초효가 변하면 본괘, 아니면 지괘가 중심임', '변효가 4개이면 지괘의 변하지 않은 두 효사를 읽고 아래쪽 효를 중심으로 봄', '변효가 5개이면 지괘의 변하지 않은 효사를 읽음', '여섯 효가 모두 변하면 지괘의 괘사를 읽음. 건괘는 용구, 곤괘는 용육을 읽음'];
 const lineBox = (b, n, t, basis) => sec(h2(t), `<p class="p">${esc(gist(b, n))}.</p>`, chips(basis), `<details><summary>원문 보기</summary><div><p class="hj orig">${HX[b][3][n]}</p></div></details>`);
@@ -309,7 +312,7 @@ ${sec('<p class="p">괘는 결과를 예언하지 않으며, 지금 살필 점�
 }
 function heluoView(id) {
   const L = people(), p = (id && DB.get(id)) || (cur && DB.get(cur)), sel = `<div class="f"><label for="hp">인물</label><select id="hp" data-in="hp"><option value="">고르기</option>${L.map(x => `<option value="${x.id}" ${p && x.id === p.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.rel)})</option>`).join('')}</select></div>`;
-  const wrap = b => `${head('주역')}${yitabs('heluo')}<div class="body">${sec(sel)}${b}</div>${foot('yi')}`;
+  const wrap = b => `${head('주역·타로')}${yitabs('heluo')}<div class="body">${sec(sel)}${b}</div>${foot('yi')}`;
   if (!p) return wrap(sec('<p class="s">저장한 사람을 고르면 하락이수를 보여줌. 사람과 관계없이 한 가지 일을 물으려면 주역점을 씀.</p>'));
   const r = calc(p), x = r.list[chosen(p, r)], c = x.chart, P = c.pillars;
   if (!P[3]) return wrap(sec(note('출생시각이 있어야 볼 수 있음', '시주까지 모두 수로 바꾸는 방식이기 때문임. 주역점은 쓸 수 있음'), '<button class="btn line" data-act="tocast">주역점 보기</button>', `<a class="btn soft" href="#/edit/${p.id}">출생시각 입력</a>`));
@@ -321,6 +324,9 @@ function heluoView(id) {
     + sec(h2('지금 지나는 시기', '참고'), `<div class="ages">${H.run.map((q, n) => `<div class="${q.nm === '후천' ? 'l' : ''} ${n === now ? 'on' : ''}" style="flex:${q.to - q.from + 1}">${q.from}</div>`).join('')}</div>`, S ? `<p class="p">지금은 ${S.from}세부터 ${S.to}세까지의 시기로 봅니다. ${esc(gist(S.nm === '선천' ? H.h : H.h2, S.line))}.</p>${chips([`${S.nm}괘 ${S.line}효`])}` : '', '<p class="s">6년이나 9년씩 나누어 봄. 사주의 대운과 나이 구분이 다르며, 원전 대조 전이라 참고로만 표시함.</p>')
     + fold('괘가 나온 계산', rows([['천수', num(H.t, 25, H.tn, H.tt)], ['지수', num(H.d, 30, H.dn, H.dd)], H.five && ['나온 수가 5일 때', `${H.u} ${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'} 규칙`], ['위아래', `${H.yang ? '양년생' : '음년생'} ${p.sex === 'm' ? '남자' : '여자'}, ${(p.sex === 'm') === H.yang ? '천수' : '지수'} 괘가 위`], ['원당효', `${T.KN(H.hour)}시, ${H.day ? '양효' : '음효'}를 아래부터 셈`]])) + AI + aiBox({ id: p.id }, 'heluo', { key: x.key, pack, chart: { pillars: P } }));
 }
+
+// ---------- 타로 ----------
+const TAROTUI = makeTarot({ $, esc, DB, head, foot, tabs: yitabs, sec, h2, note, chips, seg, fold, rows, ic, toast, upd: (s, h) => upd(s, h), press: b => press(b), aiBox, AI });
 
 // ---------- 자료 ----------
 const when = t => t ? new Date(t).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '아직 없음';
@@ -337,9 +343,9 @@ ${!sy.pass ? sec(h2('PC·휴대폰 자료 합치기'), '<p class="s">구글 드�
 <div class="gap"></div>${sec(h2('계산 기준'), '<b style="font-size:16px">밤 11시~자정 출생의 일주</b>', seg('zi', [['0', '자정에 바뀜'], ['1', '밤 11시에 바뀜']], s.set.zi ? '1' : '0'), '<b style="font-size:16px">태양시 대표값</b>', seg('mode', [['sun', '진태양시'], ['lon', '경도만'], ['none', '안 함']], s.set.mode), '<p class="s">고르지 않은 방식도 결과가 다르면 원국 화면에 함께 표시함.</p>')}
 <div class="gap"></div>${sec(h2('AI 상세 풀이', '선택 기능'), s.ai.key ? `<p class="s">API 키가 들어 있음(끝 4자리 ${esc(s.ai.key.slice(-4))}). 키는 암호화하여 이 기기에만 두고 합치기 파일에 넣지 않음.</p><button class="btn soft" data-act="delkey">키 지우기</button>` : '<div class="f"><label for="ak">Claude API 키</label><input id="ak" type="password" autocomplete="off" placeholder="sk-ant-..."></div><button class="btn line" data-act="setkey">키 저장</button>', '<p class="s">쓸 때마다 Anthropic에 사용료를 냄. 간지·괘와 판정값, 질문 분야만 보내며 Anthropic이 30일 동안 보관함. 콘솔에서 월 사용 한도를 정해 두는 것이 좋음.</p>')}
 <div class="gap"></div>${sec(h2('보안'), rows([['자료 암호화', '켜짐(AES-256)'], ['자동 잠금', '화면을 떠나고 3분 뒤']]), '<details><summary>비밀번호 바꾸기</summary><div><div class="f"><label for="p0">지금 비밀번호</label><input id="p0" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label for="p1">새 비밀번호 6자리</label><input id="p1" type="password" inputmode="numeric" maxlength="6"></div><button class="btn line" data-act="chpin">바꾸기</button></div></details>', '<button class="btn soft" data-act="lock">지금 잠그기</button>', '<p class="s">비밀번호를 잊으면 이 기기의 자료를 열 방법이 없음. 자료를 자주 합쳐 두면 합치기 암호로 되살릴 수 있음.</p>')}
-<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', '2612231134'], ['관심운세기준서', W.STD + ' 초안'], ['운세상세기준서', F.STD + ' 초안'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0). 궁금한 운세 순위: 엠브레인 조사(만 19~59세, 2022년 1월 보도)와 알바천국 조사(10~30대 회원 1,608명, 2017년 12월).</p></div></details>')}</div>${foot('data')}`;
+<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', '2612231134'], ['타로기준서', TAROT + ' 초안'], ['관심운세기준서', W.STD + ' 초안'], ['운세상세기준서', F.STD + ' 초안'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0). 타로 그림: 1909년 William Rider & Son 판(그림 Pamela Colman Smith, 저작권 보호기간 끝남), Holly Voley 스캔을 Taro\'s Tarot(tarostarot.com)에서 받음. 타로 원전: A. E. Waite, The Pictorial Key to the Tarot(1911). 궁금한 운세 순위: 엠브레인 조사(만 19~59세, 2022년 1월 보도)와 알바천국 조사(10~30대 회원 1,608명, 2017년 12월).</p></div></details>')}</div>${foot('data')}`;
 };
-const FN = { name: '이름', rel: '관계', sex: '성별', date: '출생일', time: '출생시각', place: '출생지', memo: '메모', pick: '고른 결과', want: '궁금한 운세', _del: '삭제 여부' };
+const FN = { q: '질문', name: '이름', rel: '관계', sex: '성별', date: '출생일', time: '출생시각', place: '출생지', memo: '메모', pick: '고른 결과', want: '궁금한 운세', _del: '삭제 여부' };
 const fv = (k, v) => k === 'date' ? `${CAL[v.cal]} ${C.fmtDate([v.y, v.m, v.d])}${v.leap === 'yes' ? '(윤달)' : ''}` : k === 'time' ? (v.noTime ? '모름' : `${two(v.h)}:${two(v.mi)}${v.corrected ? ' (보정한 시각)' : ''}`) : k === 'place' ? (v ? v.name : '모름') : k === 'sex' ? (v === 'm' ? '남' : '여') : k === '_del' ? (v ? '삭제함' : '남겨 둠') : k === 'want' ? Object.entries(v).map(([n, on]) => `${W.ITEMS[n] || n} ${on ? '더함' : '뺌'}`).join(', ') || '나이별 기본 다섯 가지' : typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : v || '(비어 있음)';
 function mergeView() {
   const A = DB.S.conflicts; return `${head('다르게 고친 내용', '#/data', '', A.length + '건')}<div class="body">${A.length ? sec('<p class="p">두 기기에서 서로 다르게 고침. 남길 내용을 고르기 전에는 덮어쓰지 않음.</p>') : sec('<p class="p">고를 내용이 없음</p>')}${A.map((c, i) => { const r = DB.S.recs[c.id], m = r.f[c.k] || { v: false, t: 0 }, n = r.f.name?.v || r.f.q?.v || '기록'; return sec(h2(`${esc(n)} · ${FN[c.k] || '내용'}`), `<button class="opt" data-act="keep" data-i="${i}" data-o="0"><span><small>이 기기 · ${when(m.t)}</small><b>${esc(fv(c.k, m.v))}</b></span>남기기</button><button class="opt" data-act="keep" data-i="${i}" data-o="1"><span><small>${esc(c.from.name)} · ${when(c.other.t)}</small><b>${esc(fv(c.k, c.other.v))}</b></span>남기기</button>`, ['date', 'time', 'place', 'sex'].includes(c.k) ? '<p class="s">고른 값으로 사주를 다시 계산함</p>' : ''); }).join('')}</div>${foot('data')}`;
@@ -409,7 +415,7 @@ async function key(n) {
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-async function lock() { FACE.clear(); PALM.clear(); await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
+async function lock() { FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (DB.S && !busy && !syncing && !FACE.busy() && !PALM.busy() && Date.now() - hid > 180000) lock(); else auto(); });
 
 // ---------- 화면 전환 ----------
@@ -425,10 +431,10 @@ function render(keep) {
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
     else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${r.list[i].chart && r.list[i].unknown && !['chart', 'match', undefined].includes(c) ? noHour() : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
-  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
+  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'tarot') h = TAROTUI.view(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
-  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' ? 'yi' : a === 'face' || a === 'palm' || a === 'total' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
+  app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' || a === 'tarot' ? 'yi' : a === 'face' || a === 'palm' || a === 'total' ? 'face' : a === 'data' || a === 'merge' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
@@ -439,6 +445,7 @@ document.addEventListener('input', e => {
   const k = e.target.dataset.in; if (!k) return; const v = e.target.value;
   if (k === 'q') { flt.q = v; lists(); }
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
+  else if (k.startsWith('t.')) TAROTUI.input(k.slice(2), v);
   else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
   else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
     form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); } clearErr(); }
@@ -451,13 +458,14 @@ document.addEventListener('change', async e => {
     if (form) form.want[k] = on;
     else { const p = DB.get(cur), r = calc(p), a = ageNow(r.list[chosen(p, r)].date); await DB.put('person', p.id, { want: W.tidy(a, { ...p.want, [k]: on }) }); if (!DB.S) return; render(true); $(`.page [data-want="${k}"]`)?.focus({ preventScroll: true }); toast(`${W.ITEMS[k]} 풀이를 ${on ? '더함' : '뺌'}`); auto(); }
   }
+  if (t.dataset.tsp) TAROTUI.spread(t.dataset.tsp);
   if (t.dataset.pick) { await DB.put('person', cur, { pick: t.dataset.pick }); render(true); }
   if (t.id === 'pullf' && t.files.length) { const fs = await Promise.all([...t.files].map(f => f.text())), a = []; t.value = ''; toast('합치는 중'); fs.sort((x, y) => (DB.peek(x)?.at || 0) - (DB.peek(y)?.at || 0)); for (const f of fs) a.push(await DB.importText(f)); report(a); render(true); }
 });
 const coin3 = () => { const u = crypto.getRandomValues(new Uint8Array(1))[0]; return 6 + (u & 1) + (u >> 1 & 1) + (u >> 2 & 1); };
 const val = s => $('.page ' + s)?.value || '';
 const ACT = {
-  ...FACE.act, ...PALM.act, tgo: d => { (d.v === 'face' ? FACE : PALM).setWho(d.k); location.hash = '#/' + d.v; },
+  ...FACE.act, ...PALM.act, ...TAROTUI.act, tgo: d => { (d.v === 'face' ? FACE : PALM).setWho(d.k); location.hash = '#/' + d.v; },
   key: d => key(d.n), forgot: async () => { if (confirm('이 기기의 자료를 모두 지우고 처음부터 시작함. 합쳐 둔 파일이 있으면 합치기 암호로 되살릴 수 있음. 지울까요?')) { await DB.wipe(); isNew = true; lockMsg = ''; lockView(); } },
   place: d => { const p = PLACES[d.i]; form.place = { name: `${p[0]} ${p[1]}`, lon: p[2] }; form.pq = form.place.name; render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await DB.remove(id); location.hash = '#/people'; } },
@@ -476,7 +484,7 @@ const ACT = {
 };
 const SEG = {
   rel: v => { flt.rel = v; render(true); }, leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
-  yitab: v => { location.hash = v === 'heluo' ? '#/yi/heluo' : '#/yi/cast'; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
+  ...TAROTUI.seg, yitab: v => { location.hash = { heluo: '#/yi/heluo', cast: '#/yi/cast', tarot: '#/tarot' }[v]; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
 };
 const press = b => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
