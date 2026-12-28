@@ -82,9 +82,10 @@ const int = v => String(v).trim() === '' ? NaN : Number(v);
 const fb = () => ({ cal: form.cal, y: int(form.y), m: int(form.m), d: int(form.d), leap: form.leap || null, noTime: form.noTime, h: int(form.h), mi: int(form.mi), corrected: form.corrected });
 const ageNow = born => W.ageOf(born, C.parts(C.nowReal()));
 const formAge = () => { if (!form.cal || !form.y || !form.m || !form.d) return null; const q = C.solarDates(fb(), today()); return q.error || !q.dates.length ? null : ageNow(q.dates[0].date); };
+const wantGrid = (a, tog) => { const D = W.defaults(a); return `<div class="want">${[...D, ...Object.keys(W.ITEMS).filter(k => !D.includes(k))].map(k => `<label class="chk"><input type="checkbox" data-want="${k}" ${W.isOn(a, tog, k) ? 'checked' : ''}><span>${W.ITEMS[k]}${D.includes(k) ? `<small>${D.indexOf(k) + 1}위</small>` : ''}</span></label>`).join('')}</div>`; };
 const wantBox = () => { // 나이에 맞는 다섯 가지를 먼저 체크해 둠
-  const a = formAge(); if (a === null) return '<p class="s">위에 출생일을 넣으면 나이에 맞는 다섯 가지가 저절로 체크됨</p>'; const D = W.defaults(a);
-  return `<p class="s">만 ${a}세라 ${W.group(a)}의 관심 순위 1~5위를 먼저 체크해 둠. 더 보고 싶은 것을 체크하면 풀이에 함께 나옴.</p><div class="want">${[...D, ...Object.keys(W.ITEMS).filter(k => !D.includes(k))].map(k => `<label class="chk"><input type="checkbox" data-want="${k}" ${W.isOn(a, form.want, k) ? 'checked' : ''}><span>${W.ITEMS[k]}${D.includes(k) ? `<small>${D.indexOf(k) + 1}위</small>` : ''}</span></label>`).join('')}</div>`;
+  const a = formAge(); if (a === null) return '<p class="s">위에 출생일을 넣으면 나이에 맞는 다섯 가지가 저절로 체크됨</p>';
+  return `<p class="s">만 ${a}세라 ${W.group(a)}의 관심 순위 1~5위를 먼저 체크해 둠. 더 보고 싶은 것을 체크하면 풀이에 함께 나옴.</p>${wantGrid(a, form.want)}`;
 };
 const needLeap = () => form.cal && form.cal !== 'solar' && C.hasLeap(int(form.y), int(form.m));
 function formDate() { // 다른 달력의 날짜와 요일
@@ -183,10 +184,10 @@ ${sec(`<p class="xs">계산기준서 ${C.STANDARD} 판 적용</p>`)}</div>${foot
 const yongRow = (t, e, g, s) => `<div class="yong"><div class="tile e${e}">${E[e]}</div><div><b>${t}</b><div class="s">${g} · ${s}</div></div></div>`;
 /** 지금 대운과 볼 해. 12월에는 다음 해를 봄(연운 화면과 같음) */
 function nowOf(x) { const L = x.chart.luck, t = C.nowReal(), D = C.parts(t), y = C.sajuYearNow(t) + (D[1] === 12 ? 1 : 0), n = C.luckAt(L, t), m = L ? C.luckAt(L, C.ipchun(y)) : -1; return { y, year: y <= 2051 ? C.yearPillar(y) : null, luck: n >= 0 ? L.list[n].gz : null, yearLuck: m >= 0 ? L.list[m].gz : null }; }
-function wantView(p, x, J) {
-  const a = ageNow(x.date), K = W.picked(a, p.want), now = nowOf(x), go = `<a class="link" href="#/edit/${p.id}"><span>궁금한 운세 고르기</span>${ic('next', 22)}</a>`;
-  if (!K.length) return sec(h2('궁금한 운세'), '<p class="s">고른 항목이 없음</p>', go);
-  return sec(h2('궁금한 운세부터 보기', `만 ${a}세`), `<p class="s">${W.group(a)}의 관심 순위대로 보여주고, 더 고른 것은 그 뒤에 둠.</p>`, go) + W.compose(x.chart.pillars, J, K, a, now).map(w => `<section class="sec" data-w="${w.k}">${h2(w.title)}${w.paras.map(q => (w.stop ? '' : `<h3>${q.title}</h3>`) + para(q)).join('')}${w.k === 'year' && !w.stop ? `<a class="link" href="#/p/${p.id}/year/${now.y}"><span>${now.y}년 자세히 보기</span>${ic('next', 22)}</a>` : ''}</section>`).join('') + '<div class="gap"></div>';
+function wantView(p, x, J) { // 체크를 바꾸면 바로 저장하고 아래 풀이를 다시 만듦
+  const a = ageNow(x.date), now = nowOf(x), L = W.compose(x.chart.pillars, J, W.picked(a, p.want), a, now);
+  return sec(h2('궁금한 운세부터 보기', `만 ${a}세`), `<p class="s">체크하면 바로 아래 풀이에 더해지고, 풀면 빠짐. ${W.group(a)}의 관심 순위대로 보여주고, 더 고른 것은 그 뒤에 둠.</p>`, wantGrid(a, p.want), L.length ? `<div class="jump" role="group" aria-label="풀이 바로 가기">${L.map(w => `<button type="button" data-act="wgo" data-k="${w.k}">${w.title}</button>`).join('')}</div><p class="xs">위 이름을 누르면 그 풀이로 바로 감</p>` : '<p class="s">고른 항목이 없음</p>')
+    + L.map(w => `<section class="sec" data-w="${w.k}">${h2(w.title)}${w.paras.map(q => (w.stop ? '' : `<h3>${q.title}</h3>`) + para(q)).join('')}${w.k === 'year' && !w.stop ? `<a class="link" href="#/p/${p.id}/year/${now.y}"><span>${now.y}년 자세히 보기</span>${ic('next', 22)}</a>` : ''}</section>`).join('') + '<div class="gap"></div>';
 }
 const noHour = () => sec(note('출생시간이 포함되지 않음', '태어난 날까지(연·월·일)만으로 풀이함. 시간을 알면 풀이가 달라질 수 있음'));
 function readingView(p, r, i) {
@@ -440,7 +441,11 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target; if (t.dataset.face) FACE.change(t); if (t.dataset.palm) PALM.change(t);
   if (t.dataset.chk) { form[t.dataset.chk] = t.checked; if (t.dataset.chk === 'noPlace' && t.checked) { form.place = null; form.pq = ''; } render(true); }
-  if (t.dataset.want) form.want[t.dataset.want] = t.checked;
+  if (t.dataset.want) {
+    const k = t.dataset.want, on = t.checked;
+    if (form) form.want[k] = on;
+    else { const p = DB.get(cur), r = calc(p), a = ageNow(r.list[chosen(p, r)].date); await DB.put('person', p.id, { want: W.tidy(a, { ...p.want, [k]: on }) }); if (!DB.S) return; render(true); $(`.page [data-want="${k}"]`)?.focus({ preventScroll: true }); toast(`${W.ITEMS[k]} 풀이를 ${on ? '더함' : '뺌'}`); auto(); }
+  }
   if (t.dataset.pick) { await DB.put('person', cur, { pick: t.dataset.pick }); render(true); }
   if (t.id === 'pullf' && t.files.length) { const fs = await Promise.all([...t.files].map(f => f.text())), a = []; t.value = ''; toast('합치는 중'); fs.sort((x, y) => (DB.peek(x)?.at || 0) - (DB.peek(y)?.at || 0)); for (const f of fs) a.push(await DB.importText(f)); report(a); render(true); }
 });
@@ -451,6 +456,7 @@ const ACT = {
   key: d => key(d.n), forgot: async () => { if (confirm('이 기기의 자료를 모두 지우고 처음부터 시작함. 합쳐 둔 파일이 있으면 합치기 암호로 되살릴 수 있음. 지울까요?')) { await DB.wipe(); isNew = true; lockMsg = ''; lockView(); } },
   place: d => { const p = PLACES[d.i]; form.place = { name: `${p[0]} ${p[1]}`, lon: p[2] }; form.pq = form.place.name; render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await DB.remove(id); location.hash = '#/people'; } },
+  wgo: d => $(`.page [data-w="${d.k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
   luck: d => { luckSel = d.k; render(true); $('#lucktop')?.scrollIntoView({ block: 'center' }); }, ai: runAI,
   coin: d => { ask.v.push(6 + +d.n); upd('#cast', castBox()); }, toss: () => { ask.v.push(coin3()); upd('#cast', castBox()); }, undo: () => { ask.v.pop(); upd('#cast', castBox()); },
   oracle: async () => { const q = ask.q.trim(); if (!q) return toast('질문을 먼저 적어야 함'); if (refuse(q)) return toast('주역으로 판단하지 않는 내용입니다. 건강은 의료기관, 투자와 소송은 해당 전문가에게 확인해야 함'); const id = await DB.put('yi', DB.uid(), { q, field: ask.field, v: ask.v, how: ask.how, at: Date.now(), std: '2612221615' }); ask = { q: '', field: '일', how: ask.how, v: [] }; location.hash = '#/oracle/' + id; },
