@@ -132,3 +132,6 @@ details>div{min-width:0}
 @media(min-width:1000px){.deck{grid-template-columns:repeat(26,minmax(0,1fr))}}
 
 .swap{display:flex;flex-direction:column;gap:8px}.swap .btn{height:auto;min-height:48px;text-align:left;justify-content:flex-start;font-size:16px;line-height:1.5;padding:10px 16px;white-space:normal}div.opt .btn{flex:none;width:auto;padding:0 16px}.note+.swap{margin-top:10px}
+.mb{flex:none;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:22px;font-size:15px;font-weight:700;background:#fff;color:var(--ink)}.para>.mb{align-self:flex-start}.h2>.mb{align-self:center}
+.dark .one{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px}
+.more{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:12px;background:var(--soft)}.more[hidden]{display:none}.more h3{font-size:16px;line-height:1.4;margin:0}.more .p{margin:0 0 8px}.more .p:last-child{margin-bottom:0}.more.sec{border-radius:0;padding:20px}

@@ -23,13 +23,15 @@ with sync_playwright() as p:
             go(h); c=P('.year').evaluate('e=>{const s=getComputedStyle(e);return[s.color,s.backgroundColor]}'); L=[sum(map(int,re.findall(r'\d+',x)[:3])) for x in c]; assert abs(L[0]-L[1])>300,(h,c)
         def look(t):
             global bad
-            w=g.evaluate("[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page *')].filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!='inline').map(e=>e.className+':'+e.innerText.slice(0,20))]"); hard=[x for x in P('.para>.p,.sec>.p,.year,.h2').all_inner_texts() if HARD.search(x)]
+            w=g.evaluate("[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.page *')].filter(e=>e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!='inline').map(e=>e.className+':'+e.innerText.slice(0,20))]"); hard=[x for x in P('.para>.p,.sec>.p,.more>.p,.more>h3,.year,.h2').all_inner_texts() if HARD.search(x)]
             hard=[x for x in hard if x not in P('details .h2').all_inner_texts()]
             if w[0]>0 or len(w)>1 or hard or er: bad+=1; print('실패',nm,t,w,hard,er)
             if S: h=g.evaluate("document.querySelector('.page').scrollHeight"); s=g.viewport_size; g.set_viewport_size({'width':s['width'],'height':min(h,4200)}); g.screenshot(path=f'{S}/{nm}_{t}.png'); g.set_viewport_size(s)
         for t,h in V:
             go(h); look(t)
             for d in P('details').all(): d.evaluate('e=>e.open=true')
+            B=P('.mb'); n=B.count(); assert (n>0)==(t in('풀이','풀이_시각모름','오늘','다른날','대운','연운','궁합')),(t,n)
+            for q in range(n): x=B.nth(q); x.click(); assert x.inner_text()=='접기' and x.get_attribute('aria-expanded')=='true' and P('#'+x.get_attribute('data-id')).is_visible()
             S0=S; S=None; look(t+' 펼침'); S=S0
         go(f'#/p/{i}/match/{j}'); ks=P('[data-seg=kind]').all_inner_texts(); assert P('[data-seg=kind][aria-pressed=true]').inner_text()=='직장·모임'; tx=set()
         for k in ks: P(f'[data-seg=kind][data-v="{k}"]').click(); g.wait_for_timeout(60); look('관계'); tx.add(P('.para').last.inner_text())

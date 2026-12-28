@@ -2,6 +2,7 @@ import * as C from './core.js';
 import * as R from './rules.js';
 import * as T from './text.js';
 import * as TOTAL from './total.js';
+import * as MORE from './more.js';
 import * as W from './want.js';
 import * as F from './fortune.js';
 import { FORM } from './facetext.js';
@@ -39,14 +40,21 @@ const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
 const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역·타로', '#/yi'], ['face', '관상·손금', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
-const para = x => `<div class="para">${x.items ? `<ul class="todo">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p class="p">${esc(x.text)}</p>`}${chips(x.basis)}</div>`;
+/** "자세히": 단추와 펼치는 칸. 화면을 다시 그려도 펼친 칸은 그대로 두고, 다른 화면으로 가면 접음 */
+let moreN = 0, moreAt = ''; const moreOn = new Set();
+const moreIs = k => { if (moreAt !== location.hash) { moreAt = location.hash; moreOn.clear(); } return moreOn.has(k); };
+function more(x, w = '') { // [단추, 칸]
+  if (!x.more) return ['', '']; const k = w + x.title, on = moreIs(k), id = 'more' + ++moreN;
+  return [`<button type="button" class="mb" data-act="more" data-id="${id}" data-k="${esc(k)}" aria-expanded="${on}" aria-controls="${id}" aria-label="${esc(x.title)} 자세히">${on ? '접기' : '자세히'}</button>`, `<div class="more" id="${id}" ${on ? '' : 'hidden'}>${x.more.map(([t, s]) => `<h3>${esc(t)}</h3><p class="p">${esc(s)}</p>`).join('')}${x.why ? chips(x.why) : ''}</div>`];
+}
+const para = (x, m = more(x, 'p:')) => `<div class="para">${x.items ? `<ul class="todo">${x.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : `<p class="p">${esc(x.text)}</p>`}${m[0]}${m[1]}${chips(x.basis)}</div>`;
 const fold = (t, ...a) => sec(`<details><summary>${t}</summary><div>${a.join('')}</div></details>`);
 const TERM = [['오행', '세상의 기운을 나무(목)·불(화)·흙(토)·쇠(금)·물(수) 다섯으로 나눈 것'], ['일간', '태어난 날의 윗글자. 사주에서 나를 뜻함'], ['일지', '태어난 날의 아랫글자. 가까운 사람과 지내는 모습을 봄'], ['천간·지지', '간지의 윗글자와 아랫글자. 위는 겉으로 드러나는 일, 아래는 바탕이 되는 마음으로 봄'], ['십신', '나와 다른 글자의 사이를 열 가지로 부르는 이름. 아래 열 가지임'], ...Object.entries(T.SHORT), ['억부', '타고난 힘의 세기를 보고 넘치면 덜고 모자라면 채우는 방법'], ['조후', '태어난 계절을 보고 추우면 따뜻하게, 더우면 시원하게 맞추는 방법'], ['용신', '균형을 잡는 데 도움이 되는 기운'], ['격국', '태어난 달의 기운으로 본 역할의 틀'], ['대운', '10년마다 바뀌는 흐름'], ['연운', '한 해의 흐름'], ['일진', '그날의 간지'], ['합·충', '두 글자가 서로 끌리는 것을 합, 마주 부딪치는 것을 충이라고 함']];
 const GLOSS = () => fold('어려운 말 풀이', rows(TERM));
 const WAYN = { 억부: '힘의 세기', 조후: '계절' };
 const judgeTable = (t, z) => `<table><thead><tr><th>보는 방법</th><th>천간 ${z[0]}</th><th>지지 ${z[1]}</th></tr></thead><tbody>${t.rows.map(q => `<tr><th>${WAYN[q.how]}<br><span class="xs">${q.how} ${E[q.y]}</span></th><td>${tag(q.v[0])}</td><td>${tag(q.v[1])}</td></tr>`).join('')}</tbody></table>`;
 const LVC = { 도: 't0', 부: 't1', 섞: 't2' }, lvTag = t => `<span class="tag ${LVC[t[0]]}">${{ 도: '도움이 많음', 부: '부담이 많음', 섞: '섞임' }[t[0]]}</span>`;
-const paras = (ps, title = true) => ps.map(x => sec(title ? h2(esc(x.title)) : '', para(x))).join('');
+const paras = ps => ps.map(x => { const [b, box] = more(x); return sec(`<div class="h2"><h2>${esc(x.title)}</h2>${b}</div>`, para(x, ['', box])); }).join('');
 
 // ---------- 인물 계산 ----------
 const opts = p => ({ lon: p.place ? p.place.lon : null, male: p.sex === 'm', mode: DB.S.set.mode, zi: DB.S.set.zi });
@@ -202,8 +210,8 @@ function wantView(p, x, J) { // 체크를 바꾸면 바로 저장하고 아래 �
 }
 const noHour = () => sec(note('출생시간이 포함되지 않음', '태어난 날까지(연·월·일)만으로 풀이함. 시간을 알면 풀이가 달라질 수 있음'));
 function readingView(p, r, i) {
-  const c = r.list[i].chart, P = c.pillars, J = R.judge(P), D = R.el(J.d), g = R.gyeok(P), t = T.reading(P, J), inn = R.inner(P), yn = b => b ? 1 : 0;
-  return `<section class="sec dark"><div><div style="font-size:15px">한마디로 보면</div><div style="font-size:26px;font-weight:700;line-height:1.35">${T.EASY[J.grade][0]}</div></div></section>`
+  const c = r.list[i].chart, P = c.pillars, J = R.judge(P), D = R.el(J.d), g = R.gyeok(P), t = T.reading(P, J), inn = R.inner(P), yn = b => b ? 1 : 0, G1 = more({ title: '한마디로 보면', more: MORE.grade(P, J), why: [`강약 ${J.grade}`, `득령 ${yn(J.a)}·득지 ${yn(J.b)}·득세 ${yn(J.c)}·보정 ${J.adj}`] });
+  return `<section class="sec dark"><div><div style="font-size:15px">한마디로 보면</div><div class="one"><div style="font-size:26px;font-weight:700;line-height:1.35">${T.EASY[J.grade][0]}</div>${G1[0]}</div></div></section>${G1[1].replace('class="more"', 'class="more sec"')}`
     + wantView(p, r.list[i], J) + sec(h2('종합 풀이')) + paras(t.filter(x => !x.topic)) + sec(h2('분야별로 보기'), t.filter(x => x.topic).map(x => `<details><summary>${x.title}</summary><div>${para(x)}</div></details>`).join(''))
     + fold('전문 용어로 본 근거', h2('강약 판정', J.grade), `<div class="grade light">${R.GRADES.map((x, n) => `<div class="${n === J.s ? 'on' : ''}">${x}</div>`).join('')}</div>`, rows([[`득령 ${yn(J.a)}점`, `월지 ${hj(P[1][1])}는 ${R.groupOf(R.godZ(J.d, P[1][1]))}`], [`득지 ${yn(J.b)}점`, `무거운 뿌리 ${J.main}개, 가벼운 뿌리 ${J.sub}개`], [`득세 ${yn(J.c)}점`, `${J.total}글자 중 비겁·인성 ${J.k}개`], [`보정 ${J.adj}점`, `합계 ${J.sum}점`]]), inn.warn.length ? `<p class="s">월지나 뿌리가 ${inn.warn.join('·')}에 들어 강약이 달라질 수 있음.</p>` : '', '<p class="xs">등급 점수는 이 앱의 기준서에서 정한 값이며 고전에 있는 점수가 아님</p>', h2('방법별 용신', '하나로 합치지 않음'), `<div>${J.eok.map((e, n) => yongRow(`억부 용신 · ${E[e]}`, e, R.REL[J.ek[n]], R.where(P, e))).join('')}${J.jo.map(e => yongRow(`조후 용신 · ${E[e]}`, e, R.REL[(e - D + 5) % 5], R.where(P, e))).join('')}${g.map(x => x.sang.length ? x.sang.map(s => yongRow(`격국 · ${x.name}`, s.e, `상신 후보 ${s.rel}`, R.where(P, s.e))).join('') : `<div class="yong"><div><b>격국 · ${x.name}</b><div class="s">월지 밖에서 쓰임을 찾음. 상신 후보는 자동으로 고르지 않음</div></div></div>`).join('')}</div>`, J.cmp === '상충' ? note('억부와 조후가 상충함', '서로 극하는 관계임. 요약은 억부를 기준으로 하고 두 관점을 함께 적음') : J.cmp ? `<p class="s">억부와 조후: ${J.cmp}</p>` : '<p class="s">봄·가을 출생의 조후 용신은 아직 정하지 않음.</p>', J.s >= 2 && J.why.includes(0) ? `<p class="s">다른 견해: 비겁이 많을 때 식상(${E[(D + 1) % 5]})으로 기운을 빼는 것으로도 봄.</p>` : '')
     + GLOSS() + AI + aiBox(p, 'reading', r.list[i]);
@@ -531,6 +539,7 @@ const ACT = {
   key: d => key(d.n), forgot: async () => { if (confirm('이 기기의 자료를 모두 지우고 처음부터 시작함. 합쳐 둔 파일이 있으면 합치기 암호로 되살릴 수 있음. 지울까요?')) { await DB.wipe(); isNew = true; lockMsg = ''; lockView(); } },
   place: d => { setPlace(+d.i); render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await dropAI(id); await DB.remove(id); location.hash = '#/people'; } },
+  more: d => { const e = document.getElementById(d.id), on = e.hidden, b = $(`[data-id="${d.id}"]`); moreIs(''); moreOn[on ? 'add' : 'delete'](d.k); e.hidden = !on; b.setAttribute('aria-expanded', on); b.textContent = on ? '접기' : '자세히'; },
   wgo: d => $(`.page [data-w="${d.k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
   luck: d => { luckSel = d.k; render(true); $('#lucktop')?.scrollIntoView({ block: 'center' }); }, ai: runAI,
   coin: d => { ask.v.push(6 + +d.n); upd('#cast', castBox()); }, toss: () => { ask.v.push(coin3()); upd('#cast', castBox()); }, undo: () => { ask.v.pop(); upd('#cast', castBox()); },
