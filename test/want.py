@@ -32,6 +32,10 @@ with sync_playwright() as p:
         bad=[x for x in P('[data-w] .para>.p,[data-w] h3').all_inner_texts() if HARD.search(x)]; assert not bad,bad
         g.evaluate(f"location.hash='#/edit/{i}'"); g.wait_for_timeout(150); assert set(on())==set(YD+['child','year']); P('[data-want=love]').uncheck(); P('[data-chk=corrected]').check(); assert 'love' not in on(); save(); assert order()==YD[1:]+['child','year'],order() # 화면을 다시 그려도 고른 것이 남음
         add('가상 을',Y-50); assert on()==AD; shot('입력_50세'); save(); assert order()==AD; shot('풀이_50세')
-        add('가상 병',Y-45,''); save(); assert '시각을 알아야' in P('[data-w=child]').inner_text() and P('[data-w=child] .para').count()==1
+        add('가상 병',Y-45,''); save(); assert order()==AD and '시간이 포함되지 않아' in P('[data-w=child]').inner_text() and P('[data-w=child] .para').count()==3; shot('풀이_시간모름')
+        k=g.evaluate("location.hash.split('/')[2]")
+        for c in ['chart','reading','total','day','luck','year','match/'+i]: g.evaluate(f"location.hash='#/p/{k}/{c}'"); g.wait_for_timeout(150); assert P('.note:has-text("출생시간이 포함되지 않음")').count()==1,c
+        g.evaluate(f"location.hash='#/p/{i}/reading'"); g.wait_for_timeout(150); assert P('.note:has-text("출생시간이 포함되지 않음")').count()==0 # 시간을 아는 사람에게는 나오지 않음
+        g.evaluate(f"location.hash='#/p/{k}/reading'"); g.wait_for_timeout(150)
         P('[data-w=year] a').click(); g.wait_for_timeout(150); assert '/year/' in g.url
         assert not er,er; print('통과',nm)

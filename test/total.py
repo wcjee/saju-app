@@ -33,7 +33,7 @@ with sync_playwright() as p:
             P('#i-pq').fill('강릉'); P('.places button').first.click(); P('[data-act=saveperson]').click(); g.wait_for_selector('.page .pillars'); ids.append(g.evaluate("location.hash.split('/')[2]"))
         i,j=ids; go(f'#/p/{i}/total'); assert P('.tabs a[aria-current]').inner_text()=='총괄' and P('.have .on').count()==1; assert '얼굴로 보면' not in P('.reading').inner_text(); look('사주만')
         P('[data-act=tgo][data-v=face]').click(); g.wait_for_timeout(150); assert g.evaluate('location.hash')=='#/face' and P('#fw').input_value()==i # 그 사람이 골라진 채 관상으로 감
-        go(f'#/p/{j}/total'); assert '시주 없이' in P('.body').inner_text(); look('시각모름')
+        go(f'#/p/{j}/total'); assert '출생시간이 포함되지 않음' in P('.body').inner_text(); look('시각모름')
         g.evaluate("""async([i,j,f,h])=>{const D=await import('./teststore.js');if(!await D.unlock('135790'))throw 1;const t=Date.now();await D.put('face','aa1',{who:i,at:t-9,shape:{form:'fire'},file:''});await D.put('face','aa2',{who:i,at:t,shape:f,file:''});await D.put('palm','bb1',{who:i,at:t,hand:'left',shape:h,file:''});await D.put('palm','bb2',{who:i,at:t,hand:'right',shape:{...h,heart:'gap'},file:''});await D.put('face','aa3',{who:j,at:t,shape:{form:'fire',head:'mid'},file:''});await D.save()}""",[i,j,FACE,PALM])
         g.reload(); pin(); go(f'#/p/{i}/total'); t=P('.reading').inner_text(); assert P('.have .on').count()==3 and P('[data-act=tgo]').count()==0
         for w in ['큰 산의 얼굴','얼굴로 보면','손으로 보면(두 손)','손으로 보면(왼손)','손으로 보면(오른손)','함께 보면','삼명통회']: assert w in t,w
