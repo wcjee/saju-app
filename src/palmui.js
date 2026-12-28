@@ -7,7 +7,7 @@ import * as G from './drive.js';
 export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto, FACE }) {
   const { connect, nameOf, day, moveNote, kinds } = FACE;
   const shoot = makeShoot({ $, render, toast, p: 'p', tab: 'palm', name: '손을', size: { width: { ideal: 1920 }, height: { ideal: 1080 } }, load: H.load, work });
-  const fresh = () => ({ view: null, R: null, hand: '', warn: false, bold: false, mark: true, pick: {}, who: '', found: null, open: new Set(), res: null, saved: null, busy: '' });
+  const fresh = () => ({ view: null, R: null, hand: '', warn: false, bold: false, mark: true, pick: {}, who: '', found: null, open: new Set(), pen: '', path: null, drawn: new Set(), res: null, saved: null, busy: '' });
   let st = fresh(), photo = { id: null, bmp: null, wait: false };
   const clear = () => { shoot.clear(); st = fresh(); photo = { id: null, bmp: null, wait: false }; };
   const whoSel = () => `<div class="f"><label for="pw">인물(고르지 않아도 됨)</label><select id="pw" data-palm="who"><option value="">고르지 않음</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.name)} (${esc(p.rel)})</option>`).join('')}</select></div>`;
@@ -54,8 +54,22 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   /** 사진 바로 아래에 고르기를 두어 화면을 오르내리지 않게 함 */
   const fix = k => `<div class="pfix"><canvas class="face" data-part="${k}" role="img" aria-label="${H.NAME[k]} 부분을 크게 본 사진"></canvas>${ask(k)}</div>`;
   const stroke = (g, keys, w) => { g.lineCap = g.lineJoin = 'round'; for (const k of keys) { const L = st.found?.lines[k]; if (!L) continue; const p = new Path2D(); L.forEach((q, i) => i ? p.lineTo(...q) : p.moveTo(...q)); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = w * 1.9; g.stroke(p); g.strokeStyle = H.COLOR[k]; g.lineWidth = w; g.stroke(p); } };
+  /** 선 다시 긋기: 고칠 선을 고른 뒤 사진의 주름을 따라 그으면 앱이 가까운 주름에 붙이고 모양과 풀이를 다시 정함 */
+  const AFTER = { heart: ['heart', 'one'], head: ['slope', 'start', 'one'], life: ['life', 'start'], fate: ['fate'] };
+  const spot = e => { const c = $('.page #pc'), r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; };
+  document.addEventListener('pointerdown', e => { if (!st.pen || e.target.id !== 'pc' || !e.isPrimary) return; e.preventDefault(); e.target.setPointerCapture(e.pointerId); st.path = [spot(e)]; });
+  document.addEventListener('pointermove', e => {
+    const L = st.path, c = $('.page #pc'); if (!L || !c || !e.isPrimary) return; const g = c.getContext('2d'); g.strokeStyle = H.COLOR[st.pen]; g.lineWidth = Math.max(3, c.width / 110); g.lineCap = 'round';
+    for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(x); g.beginPath(); g.moveTo(...L.at(-1)); g.lineTo(...p); g.stroke(); L.push(p); }
+  });
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => {
+    const L = st.path, k = st.pen; if (!L) return; st.path = null; if (!$('.page #pc') || st.saved) return; if (t === 'pointercancel') return draw();
+    const n = H.redo(st.found, st.R, k, L); if (!n) { draw(); return toast('선이 너무 짧음. 주름의 처음부터 끝까지 이어서 그어야 함'); }
+    st.found = n; for (const q of AFTER[k]) { delete st.pick[q]; if (n.shape[q]) st.pick[q] = n.shape[q]; st.drawn.add(q); } st.pen = ''; st.mark = true; settle(); render(true); toast(`${H.LINE[k]}을 고침. 풀이도 바뀜`);
+  });
+  const pens = () => `<div class="f"><div class="l">색 선이 주름과 다르면 고칠 선을 누름</div><div class="pens">${Object.entries(H.LINE).map(([k, t]) => `<button type="button" data-act="ppen" data-k="${k}" aria-pressed="${st.pen === k}"><i style="background:${H.COLOR[k]}"></i>${t}</button>`).join('')}</div></div>`;
   function draw() {
-    const c = $('.page #pc'); if (c && st.view) { const g = c.getContext('2d'); c.width = st.view.width; c.height = st.view.height; g.drawImage(st.bold ? st.strong : st.view, 0, 0); if (st.mark) stroke(g, Object.keys(H.LINE), Math.max(3, c.width / 150)); }
+    const c = $('.page #pc'); if (c && st.view) { const g = c.getContext('2d'); c.width = st.view.width; c.height = st.view.height; g.drawImage(st.bold || st.pen ? st.strong : st.view, 0, 0); if (st.mark) stroke(g, Object.keys(H.LINE).filter(k => k !== st.pen), Math.max(3, c.width / 150)); }
     if (st.view) for (const c of document.querySelectorAll('.page [data-part]')) {
       const v = st.view, [x, y, w, h] = PART[c.dataset.part], X = (st.hand === 'right' ? 1 - x - w : x) * v.width, Y = y * v.height, g = c.getContext('2d'); c.width = Math.round(w * v.width); c.height = Math.round(h * v.height); g.translate(-X, -Y); g.drawImage(st.strong, 0, 0); if (st.mark) stroke(g, SEE[c.dataset.part], Math.max(2, v.width / 260));
     }
@@ -67,7 +81,7 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   /** live: 방금 찍은 손. 읽은 모양을 그 자리에서 고칠 수 있음. 보관한 기록은 풀이만 보여줌 */
   function items(shape, live) {
     const L = H.read(shape), life = `<p class="p">${H.LIFE}</p>`, F = st.found;
-    const how = k => !live ? '고른 모양' : F?.shape[k] !== shape[k] ? '직접 고른 모양' : F.close.includes(k) ? '앱이 읽은 모양(확인이 필요함)' : '앱이 읽은 모양';
+    const how = k => !live ? '고른 모양' : F?.shape[k] !== shape[k] ? '직접 고른 모양' : st.drawn.has(k) ? '직접 그은 선에서 읽은 모양' : F.close.includes(k) ? '앱이 읽은 모양(확인이 필요함)' : '앱이 읽은 모양';
     const btn = (k, t) => live && !st.saved ? `<button class="btn line" data-act="pfix" data-k="${k}" aria-expanded="${st.open.has(k)}">${st.open.has(k) ? '닫기' : t}</button>${st.open.has(k) ? fix(k) + (k === 'heart' ? '<button class="btn soft" data-act="pone">감정선과 두뇌선이 한 줄로 이어져 있음</button>' : '') : ''}` : '';
     const one = x => { const a = H.ABOUT[x.k]; return sec(h2(x.name, x.label), live && F?.close.includes(x.k) && F.shape[x.k] === shape[x.k] ? '<p class="s">다른 모양과 비슷해 헷갈릴 수 있음. 사진과 견주어 보고 다르면 고침.</p>' : '', a ? `<p class="p">${a[0]}</p>` : '', `<p class="p">${x.text}</p>`, x.k === 'life' ? life : '', `<details><summary>근거</summary><div>${[`${how(x.k)}: ${x.label}`, ...[...(a ? a[1] : []), ...x.src].map(([q, b]) => `옛 책의 내용(${b}): ${q}`), ...(x.k === 'life' ? ['생명선과 수명: 시신 60구를 잰 2019년 연구에서 뚜렷한 관련이 없었음'] : [])].map(t => `<p class="s">${t}</p>`).join('')}</div></details>`, btn(x.k, '모양이 다르면 고치기')); };
     const miss = k => sec(h2(H.NAME[k], '읽지 못함'), '<p class="p">사진에서 또렷하게 찾지 못했습니다. 눈으로 보이면 직접 고를 수 있습니다.</p>', k === 'life' ? life : '', btn(k, '직접 고르기'));
@@ -77,8 +91,8 @@ ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '
   }
   function result() {
     if (!st.view) return home(); const F = Object.keys(H.LINE).filter(k => st.found.lines[k]), names = F.map(k => H.LINE[k]).join(', '), s = st.res || {};
-    return `${head('손금 풀이', '#/palm', '', `${esc(nameOf(st.who))} · ${H.HAND[st.hand]}`)}<div class="body">${sec(st.warn ? note('손이 비스듬히 찍힘', '선을 잘못 읽을 수 있음. 똑바로 다시 찍으면 더 잘 읽음') : '', F.length ? '' : note('선을 또렷하게 찾지 못함', '밝은 곳에서 그림자 없이 손바닥을 화면에 가득 차게 다시 찍으면 읽을 수 있음. 아래에서 직접 골라도 됨'), '<canvas id="pc" class="face" role="img" aria-label="찾은 선을 그린 손바닥 사진"></canvas>',
-      F.length ? `<div class="legend">${F.map(k => `<span><i style="background:${H.COLOR[k]}"></i>${H.LINE[k]}</span>`).join('')}</div><p class="s">앱이 사진에서 찾은 ${names}임. 잘못 읽을 수 있음. 색 선이 실제 주름과 다르면 그 풀이의 "모양이 다르면 고치기"를 누름.</p>` : '',
+    return `${head('손금 풀이', '#/palm', '', `${esc(nameOf(st.who))} · ${H.HAND[st.hand]}`)}<div class="body">${sec(st.warn ? note('손이 비스듬히 찍힘', '선을 잘못 읽을 수 있음. 똑바로 다시 찍으면 더 잘 읽음') : '', F.length ? '' : note('선을 또렷하게 찾지 못함', '밝은 곳에서 그림자 없이 손바닥을 화면에 가득 차게 다시 찍으면 읽을 수 있음. 아래에서 직접 골라도 됨'), `${st.pen ? `<div class="box" role="status">${H.LINE[st.pen]} 고치는 중. 아래 사진에서 그 주름을 처음부터 끝까지 손가락이나 마우스로 따라 그음. 조금 벗어나도 가까운 주름에 맞춤</div>` : ''}<canvas id="pc" class="face${st.pen ? ' pen' : ''}" role="img" aria-label="찾은 선을 그린 손바닥 사진"></canvas>`, st.saved ? '' : pens(),
+      st.saved ? `<div class="legend">${F.map(k => `<span><i style="background:${H.COLOR[k]}"></i>${H.LINE[k]}</span>`).join('')}</div>` : '', F.length ? `<p class="s">그려진 색 선은 ${names}임. 앱이 사진에서 찾은 것이라 틀릴 수 있음.</p>` : '',
       `<details><summary>보기 설정과 손 바꾸기</summary><div><label class="chk"><input type="checkbox" data-palm="mark" ${st.mark ? 'checked' : ''}><span>찾은 선 보기</span></label><label class="chk"><input type="checkbox" data-palm="bold" ${st.bold ? 'checked' : ''}><span>주름을 진하게 보기</span></label>${st.saved ? '' : `<div class="f"><div class="l">찍은 손(앱이 찾음. 다르면 고침)</div>${seg('pp.hand', Object.entries(H.HAND), st.hand)}</div>`}</div></details>`)}<div class="gap"></div>${items(s, true)}${END}
 ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브의 관상 폴더 안 손금 폴더에 보관함' : '사진 없이 풀이만 이 앱에 보관함'}</div>${st.saved.id ? moveNote(st.saved) : ''}${FACE.toTotal(st.who)}<a class="btn line" href="#/palm">다른 손 보기</a>` : `${whoSel()}<button class="btn" data-act="psave" ${st.busy || !st.res ? 'disabled' : ''}>${st.busy || '사진 보관'}</button><button class="btn line" data-act="pkeep" ${st.busy || !st.res ? 'disabled' : ''}>사진 없이 풀이만 보관</button><p class="s">인물을 고르고 보관하면 사주·관상과 합친 총괄 풀이에 쓰임. 사진 보관은 선을 그리지 않은 손바닥 사진과 이 풀이를 함께 남김. 지문이 남지 않게 손가락 끝은 잘라 내거나 회색으로 가림. 사진은 구글 드라이브의 관상 폴더 안 손금 폴더에 일반 사진으로 저장함. 풀이만 보관하면 모양만 이 앱에 남김. 누르지 않고 나가면 남지 않음.</p>`)}</div>${foot('face')}`;
   }
@@ -99,7 +113,7 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
     p.wait = false; if (photo === p && DB.S) render(true);
   }
   async function save() {
-    if (st.busy || st.saved) return; const s = st; s.busy = '보관하는 중…'; render(true);
+    if (st.busy || st.saved) return; const s = st; s.pen = ''; s.busy = '보관하는 중…'; render(true);
     try {
       await connect(); const b = await new Promise(r => s.view.toBlob(r, 'image/jpeg', .92)), f = await G.putPhoto(stamp() + '_손금.jpg', b, 'palm'); if (!DB.S) return;
       await DB.put('palm', DB.uid(), { who: s.who, at: Date.now(), hand: s.hand, shape: s.res, file: f.id, std: H.STD }); s.saved = f; toast('사진을 보관함'); auto();
@@ -108,7 +122,7 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
   }
   /** 사진 없이 고른 모양만 남김 */
   async function keep() {
-    if (st.busy || st.saved) return; if (!st.who) return toast('인물을 먼저 골라야 함'); const s = st;
+    if (st.busy || st.saved) return; if (!st.who) return toast('인물을 먼저 골라야 함'); const s = st; s.pen = '';
     await DB.put('palm', DB.uid(), { who: s.who, at: Date.now(), hand: s.hand, shape: s.res, file: '', std: H.STD }); s.saved = {}; toast('풀이를 보관함'); auto(); render(true);
   }
   /** 총괄 풀이에 쓸 손금: 손마다 가장 나중 기록 하나 */
@@ -119,6 +133,7 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
     act: {
       ...shoot.act,
       pfix: d => { st.open.has(d.k) ? st.open.delete(d.k) : st.open.add(d.k); render(true); },
+      ppen: d => { st.pen = st.pen === d.k ? '' : d.k; st.path = null; render(true); $('.page #pc')?.scrollIntoView({ block: 'center' }); },
       pone: () => { st.pick.one = 'one'; st.open.delete('heart'); settle(); render(true); },
       psave: save, pkeep: keep, pshow: () => show(photo.id),
       pdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/palm'; auto(); },

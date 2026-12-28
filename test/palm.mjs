@@ -1,5 +1,5 @@
 // 손금: 손바닥 판단, 자르기와 손가락 끝 가리기, 문장의 금지 표현과 근거. 점은 지어낸 값임
-import assert from 'node:assert/strict'; import * as H from '../src/palm.js'; import { BASE, W, H as HT, trace, shape, near, smooth } from '../src/palmline.js'; import { banned } from '../src/banned.js';
+import assert from 'node:assert/strict'; import * as H from '../src/palm.js'; import { BASE, W, H as HT, trace, shape, near, smooth, redraw } from '../src/palmline.js'; import { banned } from '../src/banned.js';
 const L = [[300, 700], [200, 640], [130, 560], [80, 490], [40, 430], [210, 350], [195, 230], [190, 160], [185, 90], [290, 330], [290, 200], [290, 120], [290, 50], [365, 345], [375, 220], [380, 150], [385, 85], [430, 385], [455, 290], [470, 235], [480, 180]]; // 왼손 손바닥
 const mir = P => P.map(([x, y]) => [600 - x, y]), rot = (P, a) => P.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
 for (const a of [0, .5, 2, -1.5]) { assert.equal(H.check(rot(L, a), 'Left').hand, 'left'); assert.equal(H.check(rot(mir(L), a), 'Right').hand, 'right'); assert.match(H.check(rot(mir(L), a), 'Left').error, /손등/); assert.match(H.check(rot(L, a), 'Right').error, /손등/); }
@@ -19,6 +19,7 @@ assert.deepEqual(H.read({ one: 'one', heart: 'index', slope: 'flat', life: 'high
   const h = [[490, 365], [400, 340], [310, 300], [258, 230]], e = [[172, 300], [230, 320], [310, 360], [400, 420]], l = [[172, 300], [240, 350], [300, 440], [325, 560], [310, 640]], t = trace(paint([h, e, l])), r = shape(t);
   for (const [k, q] of [['heart', h], ['head', e], ['life', l]]) assert(r.ok[k] && near(smooth(q), t[k].path) > .85, k + ' ' + t[k].s);
   assert.deepEqual([r.s.one, r.s.heart, r.s.start, r.s.slope, r.s.life], ['two', 'gap', 'join', 'gentle', 'mid']); assert.deepEqual(shape(trace(paint([]))).s, {});
+  { const n = redraw(t.R, 'heart', smooth(h, 5).reverse().map(([x, y], i) => [x + 5, y + 7 + i % 3])); assert(n.path[0][0] > n.path.at(-1)[0] && near(n.path, smooth(h), 7) > .9, '그은 선이 주름에 붙어야 함'); assert.equal(shape({ ...t, heart: n }).s.heart, 'gap'); assert.equal(redraw(t.R, 'heart', [[300, 300], [310, 300]]), null); }
   for (const k of Object.keys(r.s)) assert(H.PICK[k].some(o => o[0] === r.s[k]));
 }
 console.log('손금 통과. 문장', n);
