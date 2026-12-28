@@ -119,3 +119,4 @@ details>div{min-width:0}
 .wantbox{display:flex;flex-direction:column;gap:10px}.want{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.want .chk{min-height:52px}
 [data-w] h3{font-size:17px;line-height:1.4;margin:6px 0 -4px}
 .jump{display:flex;flex-wrap:wrap;gap:8px}.jump button{min-height:44px;padding:0 14px;border:1.5px solid var(--ink);border-radius:22px;font-size:15px;font-weight:700}[data-w]{scroll-margin-top:12px}
+.todo{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}.todo li{position:relative;padding-left:18px;line-height:1.65;text-align:justify}.todo li::before{content:"";position:absolute;left:3px;top:.7em;width:6px;height:6px;border-radius:50%;background:var(--ink)}

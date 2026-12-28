@@ -1,0 +1,19 @@
+// 연운 항목별·대운·오늘의 자세한 풀이: 월건, 금지 표현, 빈 값, 전문 용어, 근거를 검사함
+import assert from 'node:assert/strict'; import * as F from '../src/fortune.js'; import * as W from '../src/want.js'; import * as R from '../src/rules.js'; import * as C from '../src/core.js'; import { banned } from '../src/banned.js';
+{ const P = ['庚午', '戊子', '丁巳', '丙午'], J = R.judge(P), t = (p, u, l) => F.keyPoints(P, J, p, u, l).map(x => x.title); // 월지 子와 午, 일지 巳와 亥는 충. 丁과 壬은 천간합
+  assert(t('甲午', 'year').includes('일터와 사회생활: 달라지기 쉬움')); assert.equal(t('辛亥', 'year')[0], '사는 곳과 가까운 사람: 달라지기 쉬움'); assert(t('壬寅', 'luck').includes('마음이 끌리는 사람이나 일')); assert(t('丁巳', 'year').includes('되풀이되는 일')); assert(!t('辛亥', 'day').some(x => x.startsWith('사는 곳')));
+  assert.deepEqual(F.important(P, J, '辛亥', ['money'], {}, 40), ['work', 'love']); assert.deepEqual(F.important(P, J, '辛亥', ['money'], { love: false }, 40), ['work']); }
+// 월건: 갑·기년은 병인월에서 시작함. 열두 달이 육십갑자 순서로 이어지고 출생 계산의 월주와 같아야 함
+assert.equal(C.monthsOf(2024)[0].gz, '丙寅'); assert.equal(C.monthsOf(2027)[0].gz, '壬寅'); assert.deepEqual(C.monthsOf(2027).map(x => x.m), [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1]);
+for (const y of [1960, 1999, 2027, 2049]) for (const q of C.monthsOf(y).slice(0, 11)) { const [Y, M, D] = C.parts(q.t + 2880), r = C.results({ cal: 'solar', y: Y, m: M, d: D, h: 12, mi: 0, noTime: false }, { lon: null, male: true, mode: 'sun', zi: false }, 1e9); assert.equal(r.list[0].chart.month, q.gz); }
+const HARD = /억부|조후|용신|십신|일간|일지|월지|시지|시주|천간|(?<![가-힣])지지(?!기)|원국|대운|연운|일진|비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인|비겁|식상|재성|관성|인성|격국|득령|신강|신약|[甲-龥]/;
+const K = Object.keys(W.ITEMS), s = new Set, rnd = n => Math.random() * n | 0, z = () => C.gz(rnd(60)); let bad = 0;
+const show = (t, L) => { console.log('=== ' + t); for (const w of L) { console.log('## ' + w.title); for (const x of w.paras) console.log(`[${x.title}] ${x.text}  <${x.basis.join(' / ')}>`); } };
+if (process.argv[2]) { const P = ['庚午', '戊子', '丁巳', '丙午'], J = R.judge(P); show('연운', F.yearTopics(P, J, '丁未', K, 37, C.monthsOf(2027), W.ITEMS).slice(0, 1)); show('살필 점', ['year', 'luck'].map(u => ({ title: u, paras: F.keyPoints(P, J, '壬子', u, u === 'year' ? '丙申' : null) }))); show('대운', F.luckTopics(P, J, '辛卯', 28, '庚寅', '壬辰', Array.from({ length: 10 }, (_, n) => ({ y: 2018 + n, gz: C.yearPillar(2018 + n) }))).slice(0, 3)); show('오늘', [{ title: '', paras: F.dayParas(P, J, '丁亥').paras }]); }
+for (let i = 0; i < (+process.env.N || 12000); i++) {
+  const y = rnd(60), m = rnd(12), d = rnd(60), h = rnd(12), G = C.G, Z = C.Z, P = [C.gz(y), G[((y % 5) * 2 + 2 + m) % 10] + Z[(m + 2) % 12], C.gz(d), rnd(10) ? G[((d % 5) * 2 + h) % 10] + Z[h] : null], J = R.judge(P), Y = 1990 + rnd(60);
+  const D = F.dayParas(P, J, z()).paras; assert(D.filter(x => x.items).every(x => new Set(x.items).size === 3)); assert.deepEqual(D.slice(1, 6).map(x => x.title), ['해야 할 일', '피해야 할 일', '돈', '일과 공부', '몸과 마음']);
+  for (const w of [...F.yearTopics(P, J, C.yearPillar(Y), K, rnd(90), C.monthsOf(Y), W.ITEMS), ...F.luckTopics(P, J, z(), rnd(95), rnd(9) ? z() : undefined, rnd(9) ? z() : undefined, Array.from({ length: 10 }, (_, n) => ({ y: Y + n, gz: C.yearPillar(Y + n) }))), { title: '', paras: [...F.keyPoints(P, J, z(), 'year', rnd(8) ? z() : null), ...F.keyPoints(P, J, z(), 'luck')] }, { title: '', paras: D }]) for (const x of w.paras) {
+    if (s.has(x.text)) { if (x.basis.length && !/undefined|NaN|null/.test(x.basis)) continue; } s.add(x.text); const e = [...banned(x.text), /undefined|NaN|null/.test(w.title + x.title + x.text + x.basis) && '빈 값', HARD.test(w.title + x.title + x.text) && '전문 용어', !x.basis.length && '근거 없음', !/\.$/.test(x.text) && '끝 점', /\.\./.test(x.text) && '겹침'].filter(Boolean); if (e.length && bad++ < 12) console.log('!!', e, x); }
+}
+console.log('자세한 운세 문장 종류', s.size, '문제', bad); if (bad) process.exit(1);

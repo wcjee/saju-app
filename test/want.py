@@ -39,6 +39,14 @@ with sync_playwright() as p:
         P('.jump [data-k=love]').click(); g.wait_for_timeout(900); assert -5<P('[data-w=love]').bounding_box()['y']<200,P('[data-w=love]').bounding_box()
         k=g.evaluate("location.hash.split('/')[2]"); g.evaluate(f"location.hash='#/edit/{k}'"); g.wait_for_timeout(150); assert set(on())=={'money','health','year','child','love','work'} # 인물 고치기에도 같이 반영
         g.evaluate(f"location.hash='#/p/{k}/reading'"); g.wait_for_timeout(150)
+        # 연운은 고른 항목마다, 대운은 길게 볼 것, 오늘은 해야 할 일과 피해야 할 일
+        hard=lambda:[x for x in P('.para>.p,.todo li,[data-w] h3,[data-w] h2').all_inner_texts() if HARD.search(x)]
+        g.evaluate(f"location.hash='#/p/{k}/year/{Y+1}'"); g.wait_for_timeout(150); o=order(); assert o[0]=='key' and o[1:6]==['money','health','child','work','love'],o; assert all('이 해에 중요' in P(f'[data-w={x}] h2').inner_text() for x in o[6:]); assert P('[data-want=year]').count()==0; assert P('[data-w=money] h3').all_inner_texts()==['이 해의 모습','해야 할 일','피해야 할 일','달로 나누어 보면']; assert not hard(),hard()
+        P('[data-want=study]').check(); g.wait_for_timeout(200); assert 'study' in order() and f'/year/{Y+1}' in g.url; shot('연운'); P('[data-want=study]').uncheck(); g.wait_for_timeout(150)
+        g.evaluate(f"location.hash='#/p/{k}/luck'"); g.wait_for_timeout(150); assert order()==['key','flow','years','stage','money','health','work','people','study'],order(); assert not hard(),hard(); shot('대운')
+        P('.lrow').first.click(); g.wait_for_timeout(500); assert order()[:5]==['key','flow','years','stage','health'],order() # 어린 때의 10년에는 재물과 일을 넣지 않음
+        g.evaluate(f"location.hash='#/p/{k}/day'"); g.wait_for_timeout(150); assert P('.todo').count()==2 and P('.todo li').count()==6; assert not hard(),hard(); shot('오늘')
+        g.evaluate(f"location.hash='#/p/{k}/reading'"); g.wait_for_timeout(150)
         for q in on(): P(f'[data-want={q}]').uncheck(); g.wait_for_timeout(80)
         assert order()==[] and '고른 항목이 없음' in P('.body').inner_text()
         add('가상 병',Y-45,''); save(); assert order()==AD and '시간이 포함되지 않아' in P('[data-w=child]').inner_text() and P('[data-w=child] .para').count()==3; shot('풀이_시간모름')

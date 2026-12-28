@@ -110,6 +110,8 @@ function yearMonth(j) {
   const b = (t.k + 1) % 12, s = mod((yi % 10) % 5 * 2 + 2 + mod(b - 2, 12), 10); // 소한=축월
   return { sajuYear: y, yi, year: gz(yi), month: G[s] + Z[b] };
 }
+/** 입춘부터 열두 달. m: 절입이 든 양력 달, t: 절입 시각, gz: 월건 */
+export const monthsOf = y => Array.from({ length: 12 }, (_, i) => { const j = (y - 1920) * 12 + 1 + i; return { m: JIE[j].k + 1, t: JIE[j].t, gz: yearMonth(j).month }; });
 const monthIdx = p => { for (let k = 0; k < 60; k++) if (gz(k) === p) return k; };
 
 export function luckOf(real, j, ym, male) {
