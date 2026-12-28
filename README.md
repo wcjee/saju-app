@@ -9,7 +9,8 @@
 
 - 절기 시각: 한국천문연구원 24기 자료(2026-12-17 판)
 - 음양력 표: korean_lunar_calendar
-- 시·군·구 경도: 통계청 행정구역 경계(2018), southkorea/southkorea-maps
+- 시·군·구 경도: 통계청 행정구역 경계(2018), southkorea/southkorea-maps. 2024년 이후 생긴 구 11곳은 © OpenStreetMap contributors(ODbL). 이름은 행정표준코드 2026-07-01 기준(tools/update_places.mjs)
+- 옛 지명: 행정안전부 법정동 코드의 폐지·생성 이력(PublicDataReader에 실린 사본), 한국민족문화대백과사전
 - 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고 어찬주역절중 무영전본 효사(yigua.art)와 대조함. 우리말 뜻은 AI가 새로 씀
 - 관상 구절: 흠정고금도서집성 예술전 제631~634권의 신상전편(중국어 위키문헌 전사본). 풀이 문장은 src/facetext.js와 src/facewhy.js, 엮는 규칙은 src/faceread.js. 옛 초상: PORTRAITS.md
 - 손금 풀이의 근거: Cheiro, Palmistry for All(1916), Leo Markun, What You Should Know About Palmistry(1927), 프로젝트 구텐베르크
