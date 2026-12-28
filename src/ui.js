@@ -36,7 +36,7 @@ const rows = r => `<div class="rows">${r.filter(Boolean).map(([a, b]) => `<div><
 const note = (t, b = '') => `<div class="note">${ic('warn')}<div><b>${t}</b>${b ? '<br>' + b : ''}</div></div>`;
 const chips = a => `<div class="chips"><i>근거</i>${a.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
 const tag = v => `<span class="tag t${['도움', '부담', '중립'].indexOf(v)}">${v}</span>`;
-const seg = (name, opts, on) => `<div class="seg ${['kind', 'tkind', 'tff'].includes(name) || opts.length > 3 && name.startsWith('fp.') ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
+const seg = (name, opts, on) => `<div class="seg ${name === 'rel' ? 'wrap four' : ['kind', 'f.rel', 'tkind', 'tff'].includes(name) || opts.length > 3 && name.startsWith('fp.') ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
 let cur = null; // 마지막으로 본 인물
@@ -69,14 +69,14 @@ const chosen = (p, r) => Math.max(0, r.list.findIndex(x => x.key === p.pick));
 const CAL = { solar: '양력', lunar: '음력', unknown: '달력 모름' };
 const two = n => String(n).padStart(2, '0');
 const birthText = p => `${CAL[p.date.cal]} ${C.fmtDate([p.date.y, p.date.m, p.date.d])}${p.date.cal !== 'solar' && p.date.leap === 'yes' ? '(윤)' : ''} ${p.time.noTime ? '시각 모름' : two(p.time.h) + ':' + two(p.time.mi)} · ${p.sex === 'm' ? '남' : '여'} · ${p.place ? esc(nowName(p.place.name)) : '출생지 모름'}`;
-const RELS = ['가족', '친척', '친구', '직장', '기타'];
+const RELS = ['가족', '친척', '친구', '직장', '동호회', '기타'];
 const people = () => DB.list('person').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
 // ---------- 인물 목록 ----------
-let flt = { q: '' }; // 이름을 넣기 전에는 저장한 사람을 보여 주지 않음
+let flt = { q: '', rel: '' }; // 이름을 넣거나 관계 단추를 누르기 전에는 저장한 사람을 보여 주지 않음
 function listRows() {
-  const all = people(), L = findName(all, flt.q);
-  if (all.length && !flt.q.trim()) return '<div class="empty"><p>이름을 넣으면 저장한 사람이 여기에 나타남</p></div>';
+  const all = people(), q = flt.q.trim(), L = (q ? findName(all, q) : flt.rel ? all : []).filter(p => !flt.rel || flt.rel === '전체' || p.rel === flt.rel);
+  if (all.length && !q && !flt.rel) return '<div class="empty"><p>이름을 넣거나 단추를 누르면 저장한 사람이 여기에 나타남</p></div>';
   if (!L.length) return `<div class="empty"><p>${all.length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${all.length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. ${useG() && DB.S.sync.pass ? '아래의 합치기를 눌러야 보임</p>' : '자료 메뉴에서 합쳐야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>'}`}</div>`;
   return L.map(p => {
     const r = calc(p), x = r.list[chosen(p, r)]; if (!x) return '';
@@ -86,7 +86,7 @@ function listRows() {
 }
 const pending = () => DB.S.conflicts.length ? `<a class="note" style="border-radius:0" href="#/merge">${ic('warn')}<div><b>다르게 고친 내용 ${DB.S.conflicts.length}건</b><br>남길 내용을 골라야 함</div></a>` : DB.S.sync.pass && useG() ? `<div style="padding:0 20px 12px">${syncBtn(DB.S.dirty.length ? '' : 'soft').replace('>합치기<', `>${DB.S.dirty.length ? `합치기(새 내용 ${DB.S.dirty.length}건)` : '합치기'}<`)}</div>` : DB.S.sync.pass && DB.S.dirty.length ? `<a class="note" style="border-radius:0" href="#/data"><div>아직 합치지 않은 자료 <b>${DB.S.dirty.length}건</b></div>${ic('next', 20)}</a>` : '';
 const listView = () => `${head('인물', null, `<a class="ib dark txt" href="#/add" aria-label="인물 추가">추가</a>`)}
-<div class="f" style="padding:4px 20px 12px"><input type="search" data-in="q" aria-label="이름으로 찾기" placeholder="이름으로 찾기" autocomplete="off" enterkeyhint="search" value="${esc(flt.q)}"></div><div class="body rowsbox">${listRows()}</div>${installBar()}${pending()}`;
+<div style="padding:4px 20px 12px;display:flex;flex-direction:column;gap:12px"><div class="f"><input type="search" data-in="q" aria-label="이름으로 찾기" placeholder="이름으로 찾기" autocomplete="off" enterkeyhint="search" value="${esc(flt.q)}"></div>${seg('rel', ['전체', ...RELS].map(x => [x, x]), flt.rel)}</div><div class="body rowsbox">${listRows()}</div>${installBar()}${pending()}`;
 
 // ---------- 인물 입력 ----------
 let form = null;
@@ -477,7 +477,7 @@ async function key(n) {
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; pdfDir = (await DB.kvGet('pdfdir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
+async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt = { q: '', rel: '' }; lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); TAROTUI.flush().catch(console.error); } else if (DB.S && free() && Date.now() - hid > 180000) lock(); else auto(); });
 // 켜 둔 채 10분 동안 만지지 않아도 잠금. 풀이를 쓰거나 합치거나 사진을 살피는 동안은 잠그지 않음
 const free = () => !busy && !syncing && !pdf.busy && !bk.busy && !FACE.busy() && !PALM.busy(); let used = Date.now();
@@ -507,7 +507,7 @@ function render(keep) {
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
-addEventListener('hashchange', () => { flt.q = ''; render(); if (DB.S?.dirty.length) auto(); });
+addEventListener('hashchange', () => { flt = { q: '', rel: '' }; render(); if (DB.S?.dirty.length) auto(); });
 const upd = (s, h) => { const e = $(s); if (e) e.innerHTML = h; };
 const lists = () => document.querySelectorAll('.rowsbox').forEach(e => { e.innerHTML = listRows(); });
 document.addEventListener('input', e => {
@@ -561,6 +561,7 @@ const ACT = {
   keep: async d => { await DB.settle(+d.i, d.o === '1'); render(true); }, install: async () => { const p = prompt; prompt = null; await p.prompt(); render(true); },
 };
 const SEG = {
+  rel: v => { flt.rel = flt.rel === v ? '' : v; document.querySelectorAll('[data-seg=rel]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === flt.rel)); lists(); }, // 다시 누르면 이름을 감춤
   leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
   ...TAROTUI.seg, yitab: v => { location.hash = { heluo: '#/yi/heluo', cast: '#/yi/cast', tarot: '#/tarot' }[v]; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
