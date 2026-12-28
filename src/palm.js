@@ -1,7 +1,7 @@
 // 손금: 손을 찾아 바르게 세우고, 사진에서 읽거나 사용자가 고친 모양의 문장을 고름(손금기준서). 선 읽기는 palmline.js. 사진은 기기 밖으로 보내지 않음.
 import { open } from './parts.js';
-import { BASE, W, H as HT, trace, shape } from './palmline.js';
-export const STD = '2612281123';
+import { BASE, W, H as HT, trace, shape, redraw } from './palmline.js';
+export const STD = '2612281226';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', HASH = 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
 let lm = null;
 export const load = () => lm ||= open(MODEL, HASH, 7819105, (v, files, base) => v.HandLandmarker.createFromOptions(files, { baseOptions: base, runningMode: 'IMAGE', numHands: 2 })).catch(e => { lm = null; throw e; });
@@ -44,8 +44,12 @@ export function find(cv, P, R) {
   g.setTransform(...toBase(P).map(v => v * k / 2)); g.drawImage(cv, 0, 0);
   const s = g.getImageData(0, 0, c.width, c.height).data, px = new Uint8ClampedArray(W * HT * 4); // 4x4칸의 평균으로 줄여 잔무늬를 누름
   for (let y = 0; y < HT; y++) for (let x = 0; x < W; x++) for (let j = 0; j < 3; j++) { let v = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) v += s[((y * k + b) * W * k + x * k + a) * 4 + j]; px[(y * W + x) * 4 + j] = v / 16; }
-  const t = trace(px), r = shape(t), back = undo(toBase(R)), lines = {}; for (const q of Object.keys(LINE)) if (r.ok[q]) lines[q] = t[q].path.map(back);
-  return { shape: r.s, close: r.close, lines };
+  return result(trace(px), R);
+}
+function result(t, R) { const r = shape(t), back = undo(toBase(R)), lines = {}; for (const q of Object.keys(LINE)) if (r.ok[q]) lines[q] = t[q].path.map(back); return { shape: r.s, close: r.close, lines, t }; }
+/** 손가락으로 그은 선 하나를 바꾸고 모양을 다시 정함. P는 바르게 세운 그림의 좌표. 너무 짧으면 null */
+export function redo(found, R, k, P) {
+  const [a, b, c, d, e, f] = toBase(R), n = redraw(found.t.R, k, P.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f])); return n && result({ ...found.t, [k]: n }, R);
 }
 export const LINE = { heart: '감정선', head: '두뇌선', life: '생명선', fate: '운명선' }, COLOR = { heart: '#C0392B', head: '#1E7A46', life: '#1F4FA3', fate: '#7D3C98' };
 export const HAND = { left: '왼손', right: '오른손' };

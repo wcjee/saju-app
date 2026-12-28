@@ -41,7 +41,7 @@ export function smooth(P, step = 8) {
 }
 const BAND = 30, DQ = 2, M = BAND / DQ * 2 + 1, MID = (M - 1) / 2, TURN = [-3, -2, -1, 0, 1, 2, 3].map(e => Math.atan2(-e * DQ, 8));
 /** 본의 좌우 30화소 안에서 골을 가장 잘 따라가는 길(동적 계획법) */
-function fit(R, S) {
+function fit(R, S, pull = .1) {
   const N = S.length, back = [], pts = []; let prev = null;
   for (let i = 0; i < N; i++) {
     const a = S[Math.max(0, i - 2)], b = S[Math.min(N - 1, i + 2)], h = dist(a, b) || 1, nx = -(b[1] - a[1]) / h, ny = (b[0] - a[0]) / h, th = Math.atan2(b[1] - a[1], b[0] - a[0]), row = new Float32Array(M), br = new Int8Array(M), pp = [];
@@ -49,7 +49,7 @@ function fit(R, S) {
       const f = (j - MID) * DQ, x = Math.round(S[i][0] + nx * f), y = Math.round(S[i][1] + ny * f); let best = -1e9, bj = 0; pp.push([x, y]);
       if (!i) best = Math.min(at(R, x, y, th), .6);
       else for (let e = -3; e <= 3; e++) { const k = j + e; if (k < 0 || k >= M) continue; const s = prev[k] + Math.min(at(R, x, y, th + TURN[e + 3]), .6) - .025 * Math.abs(e); if (s > best) { best = s; bj = e; } }
-      row[j] = best - .1 * (f / BAND) ** 2; br[j] = bj;
+      row[j] = best - pull * (f / BAND) ** 2; br[j] = bj;
     }
     prev = row; back.push(br); pts.push(pp);
   }
@@ -80,9 +80,16 @@ export function trace(px, T = SHAPES, keep = 12) {
   const HD = c.heart.map(h => c.head.map(e => near(e.path, h.path) + near(h.path, e.path) + cross(e.path, h.path, 0, 12, (p, q) => q[1] > p[1] + 6))), HL = c.heart.map(h => c.life.map(l => near(l.path, h.path)));
   const DL = c.head.map(e => c.life.map(l => .48 * (near(l.path.slice(12), e.path) + near(e.path.slice(e.path.length >> 1), l.path) + cross(e.path, l.path, 1, 10, (p, q) => q[0] > p[0] + 8)) + .06 * Math.min(80, dist(l.path[0], e.path[0])) / 80 + (l.path.at(-1)[1] < e.path.at(-1)[1] ? .1 : 0)));
   c.heart.forEach((h, i) => c.head.forEach((e, j) => c.life.forEach((l, k) => { const v = h.v + e.v + l.v - .48 * (HD[i][j] + HL[i][k]) - DL[j][k]; if (!b || v > b.v) b = { v, heart: h, head: e, life: l }; })));
-  const o = {}; for (const [k, n] of [['heart', 4], ['head', 6], ['life', 5]]) o[k] = { s: b[k].s, path: grow(R, b[k].path, n) };
+  const o = { R }; for (const [k, n] of [['heart', 4], ['head', 6], ['life', 5]]) o[k] = { s: b[k].s, path: grow(R, b[k].path, n) };
   const f = best(R, T.F, 8, [-30, 0, 30]).filter(x => near(x.path, o.life.path, 12) < .35 && near(x.path, o.head.path, 12) < .35)[0]; o.fate = f ? { s: f.s, path: grow(R, f.path, 10) } : { s: 0, path: [] };
   return o;
+}
+
+/** 사람이 손가락으로 그은 길 P를 가까운 골에 붙임. 멀리 벗어나지 않게 세게 당김. 방향은 trace와 같게 맞춤 */
+export function redraw(R, k, P) {
+  const a = P[0], b = P.at(-1), back = { heart: a[0] < b[0], head: a[0] > b[0], life: a[1] > b[1], fate: a[1] < b[1] }[k]; if (back) P = P.slice().reverse();
+  const Q = [P[0]]; for (const p of P) if (dist(p, Q.at(-1)) > 24) Q.push(p); if (dist(P.at(-1), Q.at(-1)) > 4) Q.push(P.at(-1)); // 손 떨림을 누름
+  const S = smooth(Q); return S.length < 9 ? null : { s: 1, path: fit(R, S, 3).path, drawn: true };
 }
 
 // ---------- 모양 읽기 ----------
@@ -92,13 +99,14 @@ export const MIN = { heart: .3, head: .36, life: .36, fate: .38 };
 export function shape(o) {
   const ok = k => o[k].s >= MIN[k] && o[k].path.length > 8, s = {}, close = [], m = {}, put = (k, v, cuts, names) => { m[k] = v; s[k] = names[cuts.filter(c => v >= c).length]; if (cuts.some((c, i) => Math.abs(v - c) < put.gap[k])) close.push(k); };
   put.gap = { heart: 10, start: 5, slope: 4, life: 15 };
-  const h = o.heart.path, e = o.head.path, l = o.life.path, H1 = ok('heart'), L1 = ok('life'), E1 = ok('head') && !(L1 && near(e, l) > .7);
+  const h = o.heart.path, e = o.head.path, l = o.life.path, H1 = ok('heart'), L1 = ok('life'), E1 = ok('head') && (o.head.drawn || !(L1 && near(e, l) > .7));
   if (H1) put('heart', h.at(-1)[0], [232, 272], ['index', 'gap', 'middle']);
   if (H1 && E1 && near(e, h) < .35) s.one = 'two';
   if (E1) { const a = e[0], b = e.at(-1); put('slope', Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, [16, 44], ['flat', 'gentle', 'steep']); }
   if (E1 && L1) put('start', Math.min(...l.slice(0, 6).map(p => Math.min(...e.map(q => dist(p, q))))), [15, 42], ['join', 'near', 'far']);
   if (L1) put('life', l[0][1], [265, 385], ['high', 'mid', 'low']);
-  if (o.fate.s >= .2 && L1 && E1 && H1) { // 다른 선과 겹치지 않는 부분만 길게 남을 때
+  if (o.fate.drawn) s.fate = L1 && near([o.fate.path[0]], l, 30) ? 'life' : 'wrist';
+  else if (o.fate.s >= .2 && L1 && E1 && H1) { // 다른 선과 겹치지 않는 부분만 길게 남을 때
     let run = [], b = []; for (const p of o.fate.path) { const own = p[1] > 340 && p[1] < 670 && [h, e, l].every(q => near([p], q, 14) === 0); if (own) run.push(p); else if (run.length && near([p], e, 14)) continue; else { if (run.length > b.length) b = run; run = []; } }
     if (run.length > b.length) b = run; m.fate = b.length * 8;
     if (b.length >= 14 && o.fate.s >= MIN.fate) { const lo = o.fate.path.reduce((a, p) => p[1] > a[1] ? p : a), q = b.reduce((a, p) => p[1] > a[1] ? p : a); if (near([q], l, 30)) s.fate = 'life'; else if (lo[1] > 560) s.fate = 'wrist'; m.own = b; }
