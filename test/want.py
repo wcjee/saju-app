@@ -32,6 +32,15 @@ with sync_playwright() as p:
         bad=[x for x in P('[data-w] .para>.p,[data-w] h3').all_inner_texts() if HARD.search(x)]; assert not bad,bad
         g.evaluate(f"location.hash='#/edit/{i}'"); g.wait_for_timeout(150); assert set(on())==set(YD+['child','year']); P('[data-want=love]').uncheck(); P('[data-chk=corrected]').check(); assert 'love' not in on(); save(); assert order()==YD[1:]+['child','year'],order() # 화면을 다시 그려도 고른 것이 남음
         add('가상 을',Y-50); assert on()==AD; shot('입력_50세'); save(); assert order()==AD; shot('풀이_50세')
+        # 저장한 인물의 풀이 화면에서 바로 고르기
+        jump=lambda:[x.get_attribute('data-k') for x in P('.jump button').all()]; hh=g.url
+        P('[data-want=love]').check(); g.wait_for_timeout(200); assert order()==AD+['love']==jump() and g.url==hh,order(); P('[data-want=invest]').uncheck(); g.wait_for_timeout(200); assert order()==['money','health','year','child','love']==jump()
+        P('[data-want=work]').scroll_into_view_if_needed(); y0=P('[data-want=work]').bounding_box()['y']; P('[data-want=work]').check(); g.wait_for_timeout(200); assert abs(P('[data-want=work]').bounding_box()['y']-y0)<3; shot('풀이_바로고르기')
+        P('.jump [data-k=love]').click(); g.wait_for_timeout(900); assert -5<P('[data-w=love]').bounding_box()['y']<200,P('[data-w=love]').bounding_box()
+        k=g.evaluate("location.hash.split('/')[2]"); g.evaluate(f"location.hash='#/edit/{k}'"); g.wait_for_timeout(150); assert set(on())=={'money','health','year','child','love','work'} # 인물 고치기에도 같이 반영
+        g.evaluate(f"location.hash='#/p/{k}/reading'"); g.wait_for_timeout(150)
+        for q in on(): P(f'[data-want={q}]').uncheck(); g.wait_for_timeout(80)
+        assert order()==[] and '고른 항목이 없음' in P('.body').inner_text()
         add('가상 병',Y-45,''); save(); assert order()==AD and '시간이 포함되지 않아' in P('[data-w=child]').inner_text() and P('[data-w=child] .para').count()==3; shot('풀이_시간모름')
         k=g.evaluate("location.hash.split('/')[2]")
         for c in ['chart','reading','total','day','luck','year','match/'+i]: g.evaluate(f"location.hash='#/p/{k}/{c}'"); g.wait_for_timeout(150); assert P('.note:has-text("출생시간이 포함되지 않음")').count()==1,c
