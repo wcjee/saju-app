@@ -15,7 +15,7 @@ h1,h2,h3,p{margin:0}
 .head h1{font-size:28px;line-height:1.25}.head.sub h1{font-size:22px}
 .head .t{flex:1;min-width:0}.head small{font-size:14px;color:var(--sub);display:block}
 .ib{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;flex:none}
-.head .back{margin-left:-14px}.ib.dark{background:var(--ink);color:#fff}
+.ib.pdf{font-size:15px;font-weight:700;letter-spacing:.02em}.head .back{margin-left:-14px}.ib.dark{background:var(--ink);color:#fff}
 .sec{padding:22px 20px;display:flex;flex-direction:column;gap:14px}
 .sec.dark{background:var(--ink);color:#fff}.sec.tight{gap:10px}
 .gap{height:8px;background:var(--soft)}
