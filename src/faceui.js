@@ -27,7 +27,7 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
     const L = DB.list('face').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('face'), note('재미로 보는 풀이입니다', '얼굴로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
       shoot.html('사진 찍기'),
-      '<p class="s">안경을 벗고 앞머리를 올린 뒤, 입을 다물고 정면을 보고 찍음. 사진은 이 기기 안에서만 살피며 밖으로 보내지 않음. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
+      '<p class="s">안경을 벗고 앞머리를 올린 뒤, 입을 다물고 정면을 보고 찍음. 사진을 살피는 일은 이 기기 안에서만 함. 다만 풀이 뒤에 "사진 보관"을 누르면 구글 드라이브에 암호로 잠그지 않은 보통 사진으로 저장됨. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
 ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/face/${r.id}"><div><b>${esc(nameOf(r.who))}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
   }
   /** 사진에서 얼굴을 찾아 모양을 고르는 화면으로 보냄 */

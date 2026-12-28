@@ -31,11 +31,32 @@ export function resolve(mine, c, useOther, dev, t) {
   const m = mine[c.id]; if (!m) return;
   if (c.k === '_del') {
     const myDel = !!m.f._del?.v, del = useOther ? !!c.other.v : myDel;
-    for (const [k, o] of Object.entries(c.rec.f)) if (k !== '_del') { const a = m.f[k]; if (!a || cmpvv(a.vv, o.vv) === 'theirs') m.f[k] = structuredClone(o); }
+    for (const [k, o] of Object.entries(c.rec.f)) if (k !== '_del') { const a = m.f[k]; if (o.v === null && c.other.v && a) continue; if (!a || cmpvv(a.vv, o.vv) === 'theirs' || a.v === null && cmpvv(a.vv, o.vv) === 'same') m.f[k] = structuredClone(o); } // 비운 값이 살아 있는 값을 덮지 않게 함
     m.f._del = { v: del, vv: joinvv(m.f._del?.vv || {}, c.other.vv), t }; m.f._del.vv[dev] = (m.f._del.vv[dev] || 0) + 1; return;
   }
   const a = m.f[c.k], vv = joinvv(a.vv, c.other.vv); vv[dev] = (vv[dev] || 0) + 1;
   m.f[c.k] = { v: useOther ? c.other.v : a.v, vv, t };
+}
+/** 지운 지 오래된 기록의 내용을 비움. 변경 횟수는 남겨 다른 기기에서 되살아나지 않게 함. 돌려주는 값: 비운 기록 수 */
+export function purge(recs, before, skip = () => false) {
+  let n = 0;
+  for (const [id, r] of Object.entries(recs)) { if (!r.f._del?.v || r.f._del.t > before || skip(id)) continue; let c = false; for (const k in r.f) if (k !== '_del' && r.f[k].v !== null) { r.f[k] = { ...r.f[k], v: null }; c = true; } if (c) n++; }
+  return n;
+}
+/** 백업에는 있으나 지금은 없거나 다른 기록 */
+export function lost(mine, old) {
+  const out = [];
+  for (const [id, r] of Object.entries(old)) {
+    if (r.f._del?.v || r.type === 'ai') continue; const m = mine[id], gone = !m || !!m.f._del?.v;
+    const diff = gone ? [] : Object.keys(r.f).filter(k => k !== '_del' && norm(r.f[k].v) !== norm(m.f[k]?.v ?? null)); if (gone || diff.length) out.push({ id, type: r.type, gone, diff });
+  }
+  return out;
+}
+/** 백업의 기록 하나로 되돌림. 모든 기기에서 가장 새 것으로 여기도록 변경 횟수를 올림 */
+export function bring(mine, id, old, dev, t) {
+  const m = mine[id] ||= { type: old.type, f: {} }, up = (k, v, vv) => { m.f[k] = { v, vv: { ...vv, [dev]: (vv[dev] || 0) + 1 }, t }; };
+  for (const [k, o] of Object.entries(old.f)) { const c = m.f[k]; if (k === '_del' || c && norm(c.v) === norm(o.v)) continue; up(k, structuredClone(o.v), joinvv(c?.vv || {}, o.vv)); }
+  if (m.f._del?.v) up('_del', false, m.f._del.vv);
 }
 /** 상대가 아직 모르는 내용이 있는지 */
 export const ahead = (m, r) => !r || Object.entries(m.f).some(([k, o]) => !r.f[k] || ['mine', 'both'].includes(cmpvv(o.vv, r.f[k].vv)));
