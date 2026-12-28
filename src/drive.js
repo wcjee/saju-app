@@ -60,6 +60,10 @@ export async function push(dev, name, text, day) {
   if (t) await put(t.id, text); else { await create({ name: `${day}_사주풀이백업_${name}.txt`, parents: [await folder()], appProperties: { saju: 'backup', dev, day } }, text); for (const f of B.sort((a, b) => a.appProperties.day.localeCompare(b.appProperties.day)).slice(0, Math.max(0, B.length + 1 - KEEP))) await call(`${API}/${f.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' }); }
 }
 
+/** 드라이브에 둔 날짜별 백업의 목록(새 것부터)과 내용 */
+export const backups = async () => (await find('backup')).map(f => ({ id: f.id, name: f.name, day: f.appProperties.day || '' })).sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name));
+export const readBackup = async id => (await call(`${API}/${id}?alt=media`)).text();
+
 // ---------- 관상·손금 사진 ----------
 // 앱이 만든 "관상" 폴더에 둠. 위치가 아니라 표시(appProperties)로 찾으므로 사용자가 사주풀이 폴더 안으로 옮겨도 계속 씀
 const faceDir = async () => (await json(API + '?' + new URLSearchParams({ q: "appProperties has { key='saju' and value='facedir' } and trashed = false", fields: 'files(id,parents,appProperties)', orderBy: 'createdTime' }))).files[0];

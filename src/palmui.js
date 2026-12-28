@@ -18,7 +18,7 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
     const L = DB.list('palm').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('palm'), note('재미로 보는 풀이입니다', '손금으로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
       shoot.html('손바닥 사진 찍기'),
-      '<p class="s">밝은 곳에서 손을 펴고, 손바닥이 화면을 가득 채우게 똑바로 찍음. 한 손씩 찍음. 찍으면 앱이 선을 찾아 바로 풀이함. 사진은 이 기기 안에서만 살피며 밖으로 보내지 않음. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
+      '<p class="s">밝은 곳에서 손을 펴고, 손바닥이 화면을 가득 채우게 똑바로 찍음. 한 손씩 찍음. 찍으면 앱이 선을 찾아 바로 풀이함. 사진을 살피는 일은 이 기기 안에서만 함. 다만 풀이 뒤에 "사진 보관"을 누르면 구글 드라이브에 암호로 잠그지 않은 보통 사진으로 저장됨. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
 ${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/palm/${r.id}"><div><b>${who(r)}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
   }
   /** 사진에서 손과 선을 찾아 바로 풀이로 보냄 */
