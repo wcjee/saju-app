@@ -1,5 +1,5 @@
 // 암호화 저장소. 비밀번호에서 만든 열쇠로 전체 자료를 AES-GCM으로 암호화해 이 기기의 IndexedDB에 둠.
-import { setField, merge, resolve, ahead } from './merge.js';
+import { setField, merge, resolve, ahead, purge, lost, bring } from './merge.js';
 const ITER = 600000, te = new TextEncoder(), td = new TextDecoder();
 const b64 = u => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
 const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -15,6 +15,8 @@ const seal = async (key, o) => { const iv = rnd(12); return { iv: b64(iv), data:
 const open = async (key, b) => JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(b.iv) }, key, ub64(b.data))));
 
 let key = null, salt = null; export let S = null;
+/** 지운 기록의 내용을 두는 기간. 지나면 내용을 비움 */
+export const KEEP = 30 * 864e5;
 export const exists = async () => !!(await kvGet('vault'));
 const fresh = () => ({ v: 1, dev: uid(), devName: matchMedia('(pointer:coarse)').matches ? '휴대폰' : 'PC', recs: {}, conflicts: [], dirty: [], sync: { pass: '', at: 0, sentAt: 0 }, set: { mode: 'sun', zi: false }, ai: { key: '' } });
 export async function create(pin) { salt = rnd(16); key = await derive(pin, salt); S = fresh(); await save(); }
@@ -25,7 +27,7 @@ export async function unlock(pin) {
   if (f.until > now) return { wait: Math.ceil((f.until - now) / 1000) };
   const v = await kvGet('vault'), s = ub64(v.salt), k = await derive(pin, s);
   try { S = await open(k, v); } catch { f.n++; if (f.n >= 5) f.until = now + Math.min(3600, 30 * 2 ** (f.n - 5)) * 1000; await kvSet('fail', f); return { bad: f.n, wait: f.until > now ? Math.ceil((f.until - now) / 1000) : 0 }; }
-  salt = s; key = k; await kvDel('fail'); return { ok: true };
+  salt = s; key = k; await kvDel('fail'); if (purge(S.recs, now - KEEP, id => S.conflicts.some(c => c.id === id))) await save(); return { ok: true };
 }
 export function lock() { const w = q; key = null; S = null; return w; }
 export async function changePin(oldPin, pin) { const v = await kvGet('vault'); try { await open(await derive(oldPin, ub64(v.salt)), v); } catch { return false; } salt = rnd(16); key = await derive(pin, salt); await save(); return true; }
@@ -57,5 +59,15 @@ export async function importText(t) {
   S.conflicts = S.conflicts.filter(x => x.from.dev !== o.dev || r.conflicts.some(c => c.id === x.id && c.k === x.k));
   S.sync.at = Date.now(); await save(); return { ...r, name: o.name, at: o.at, dev: o.dev };
 }
+/** 지운 지 30일 안이라 되살릴 수 있는 기록 */
+export const trash = () => Object.entries(S.recs).filter(([, r]) => r.type !== 'ai' && r.f._del?.v && Object.entries(r.f).some(([k, o]) => k !== '_del' && o.v !== null)).map(([id, r]) => ({ id, type: r.type, t: r.f._del.t, name: r.f.name?.v || r.f.q?.v || '' })).sort((a, b) => b.t - a.t);
+export const revive = id => put(S.recs[id].type, id, { _del: false });
+/** 백업 파일을 열어 지금과 다른 기록을 찾음. pass를 비우면 지금의 합치기 암호를 씀 */
+export async function openBackup(t, pass) {
+  const o = peek(t); if (!o) return { error: '사주풀이 백업 파일이 아님' }; if (!pass && !S.sync.pass) return { error: '그때의 합치기 암호를 넣어야 함' };
+  let d; try { d = await open(await dk(pass || S.sync.pass, ub64(o.salt)), o); } catch { return { error: '합치기 암호가 다르거나 파일이 손상됨. 암호를 바꾼 적이 있으면 그때의 암호를 넣어야 함' }; }
+  return { at: o.at, name: o.name, recs: d.recs, list: lost(S.recs, d.recs) };
+}
+export async function restore(recs, ids) { for (const id of ids) { bring(S.recs, id, recs[id], S.dev, Date.now()); S.conflicts = S.conflicts.filter(c => c.id !== id); touch(id); } await save(); }
 export async function settle(i, useOther) { const c = S.conflicts[i]; resolve(S.recs, c, useOther, S.dev, Date.now()); touch(c.id); S.conflicts.splice(i, 1); await save(); }
 export async function sent() { S.dirty = []; S.sync.sentAt = Date.now(); await save(); }
