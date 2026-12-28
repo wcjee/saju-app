@@ -164,7 +164,7 @@ function chartView(p, r, i) {
     sun = sec(h2('태양시 보정 전과 후'), '<p class="s">시계 시각과 태어난 곳의 실제 해 위치는 조금 다름. 그 차이를 맞추기 전과 후를 함께 보여줌.</p>', c.clock?.dst ? '<p class="s">서머타임 1시간을 먼저 뺀 시각임</p>' : '', `<div class="cmp">${card('보정 전', 'none', a, !used)}${card('보정 후', c.mode === 'none' ? 'sun' : c.mode, b, used)}</div>`, ch.length ? note(`보정하면 ${ch.join('와 ')}가 바뀜`, `풀이는 대표값 ${hj(P[2])} ${hj(P[3])}로 함`) : '<p class="s">보정해도 일주와 시주가 같음</p>', O.length ? `<details><summary>다른 방식의 결과</summary><div>${O.map(t => `<p class="s">${t}</p>`).join('')}</div></details>` : '');
   }
   const u = x.unknown, L = c.luck;
-  return picker(p, r, i) + sec(u ? note('시주를 만들지 않음', '연·월·일주 여섯 글자만 풀이함. 시주에 따라 달라질 수 있음') : '', '<p class="s">태어난 해·달·날·시각을 두 글자씩 적은 것이 사주임. 태어난 날의 윗글자(일간)가 나를 뜻함.</p>', pillars(P), '<p class="xs">지지 아래 십신은 지장간 본기 기준</p>') + sun
+  return picker(p, r, i) + sec(u ? note('출생시간이 포함되지 않음', '태어난 날까지의 여섯 글자(연·월·일주)로만 풀이함. 시간을 알면 풀이가 달라질 수 있음') : '', '<p class="s">태어난 해·달·날·시각을 두 글자씩 적은 것이 사주임. 태어난 날의 윗글자(일간)가 나를 뜻함.</p>', pillars(P), '<p class="xs">지지 아래 십신은 지장간 본기 기준</p>') + sun
     + `<div style="padding:0 20px"><a class="link" href="#/p/${p.id}/basis"><span>계산 근거 모두 보기</span>${ic('next', 22)}</a></div>`
     + (u ? sec(h2('하루 전체를 계산한 결과'), rows([['연주·월주', x.why === 'term' ? '절입으로 갈림' : '하루 내내 같음'], ['일주', C.kor(P[2])], ['대운수', L ? (L.num === L.hi.num ? L.num : `${L.num}~${L.hi.num}`) + `<br>${L.text}~${L.hi.text}` : '계산하지 못함'], ['강약', J.grade + '<br>시주 없이 판정'], ['종격·전왕격', '판정하지 않음']]), '<p class="s">밤 11시 이후나 자정 직후 출생이면 일주가 달라질 수 있음.</p>') : '')
     + sec(h2('오행 글자 수', `${P.filter(Boolean).length * 2}글자`), cnt.map((n, e) => `<div class="bar"><b>${E[e]}</b><div>${n ? `<s class="e${e}"></s>`.repeat(n) : '<span class="s">원국에 없음</span>'}</div><span>${n}</span></div>`).join(''))
@@ -188,6 +188,7 @@ function wantView(p, x, J) {
   if (!K.length) return sec(h2('궁금한 운세'), '<p class="s">고른 항목이 없음</p>', go);
   return sec(h2('궁금한 운세부터 보기', `만 ${a}세`), `<p class="s">${W.group(a)}의 관심 순위대로 보여주고, 더 고른 것은 그 뒤에 둠.</p>`, go) + W.compose(x.chart.pillars, J, K, a, now).map(w => `<section class="sec" data-w="${w.k}">${h2(w.title)}${w.paras.map(q => (w.stop ? '' : `<h3>${q.title}</h3>`) + para(q)).join('')}${w.k === 'year' && !w.stop ? `<a class="link" href="#/p/${p.id}/year/${now.y}"><span>${now.y}년 자세히 보기</span>${ic('next', 22)}</a>` : ''}</section>`).join('') + '<div class="gap"></div>';
 }
+const noHour = () => sec(note('출생시간이 포함되지 않음', '태어난 날까지(연·월·일)만으로 풀이함. 시간을 알면 풀이가 달라질 수 있음'));
 function readingView(p, r, i) {
   const c = r.list[i].chart, P = c.pillars, J = R.judge(P), D = R.el(J.d), g = R.gyeok(P), t = T.reading(P, J), inn = R.inner(P), yn = b => b ? 1 : 0;
   return `<section class="sec dark"><div><div style="font-size:15px">한마디로 보면</div><div style="font-size:26px;font-weight:700;line-height:1.35">${T.EASY[J.grade][0]}</div></div></section>`
@@ -223,7 +224,7 @@ function dayView(p, r, i, s) { // 오늘의 운세. 날짜는 자정에 바뀜
 function totalView(p, r, i) {
   const x = r.list[i], c = x.chart, L = c.luck, P = c.pillars, t = C.nowReal(), f = FACE.last(p.id), h = PALM.last(p.id), n = C.luckAt(L, t), D = C.parts(t), y = C.sajuYearNow(t) + (D[1] === 12 ? 1 : 0), m = L ? C.luckAt(L, C.ipchun(y)) : -1, need = [!f && ['face', '관상'], !h.length && ['palm', '손금']].filter(Boolean);
   const S = TOTAL.compose({ P, face: f?.shape, palms: h, now: { luck: n >= 0 ? L.list[n].gz : null, next: L && n >= 0 ? L.list[n + 1] : null, y, year: y <= 2051 ? C.yearPillar(y) : null, yearLuck: m >= 0 ? L.list[m].gz : null, age: D[0] - x.date[0] + 1 } });
-  return sec(`<div class="have">${[['사주', true], ['관상', !!f], ['손금', h.length > 0]].map(([k, ok]) => `<span class="${ok ? 'on' : ''}">${k} ${ok ? '넣음' : '아직 없음'}</span>`).join('')}</div>`, need.length ? `<p class="s">${need.map(k => k[1]).join('과 ')}을 보면 이 글에 저절로 더해짐. 지금은 있는 것만으로 풀이함.</p><div class="row2">${need.map(([k, w]) => `<button class="btn line" data-act="tgo" data-v="${k}" data-k="${p.id}">${w} 보기</button>`).join('')}</div>` : '', f && !FORM[f.shape.form] ? '<p class="s">관상에서 얼굴형을 고르지 않아 "마음과 얼굴이 만나는 자리"는 빠짐. 얼굴형을 골라 다시 보관하면 더해짐.</p>' : '', x.unknown ? '<p class="s">출생시각을 몰라 시주 없이 풀이함.</p>' : '')
+  return sec(`<div class="have">${[['사주', true], ['관상', !!f], ['손금', h.length > 0]].map(([k, ok]) => `<span class="${ok ? 'on' : ''}">${k} ${ok ? '넣음' : '아직 없음'}</span>`).join('')}</div>`, need.length ? `<p class="s">${need.map(k => k[1]).join('과 ')}을 보면 이 글에 저절로 더해짐. 지금은 있는 것만으로 풀이함.</p><div class="row2">${need.map(([k, w]) => `<button class="btn line" data-act="tgo" data-v="${k}" data-k="${p.id}">${w} 보기</button>`).join('')}</div>` : '', f && !FORM[f.shape.form] ? '<p class="s">관상에서 얼굴형을 고르지 않아 "마음과 얼굴이 만나는 자리"는 빠짐. 얼굴형을 골라 다시 보관하면 더해짐.</p>' : '')
     + FACE.lay(S) + GLOSS() + `<div class="ai">${TOTAL.END}</div>`;
 }
 function totalList() { // 관상·손금 메뉴의 총괄: 사람을 고름
@@ -236,7 +237,7 @@ function matchView(p, r, i, oid) {
   const q = calc(o), A = r.list[i], B = q.list[chosen(o, q)], PA = A.chart.pillars, PB = B.chart.pillars, M = R.pairJudge(PA, PB), K = kind[p.id + o.id] || kind[o.id + p.id] || T.kindOf(p.rel, o.rel), nw = C.nowReal(), lk = x => { const l = x.chart.luck, n = C.luckAt(l, nw); return n < 0 ? '아직 시작 전' : `${two2(x.chart.pillars[2][0], l.list[n].gz)}<br>${R.luckTotal(l.list[n].gz, R.judge(x.chart.pillars)).total}`; };
   const who = (x, P) => `<div style="display:flex;flex-direction:column;gap:8px;align-items:center"><b>${esc(x.name)}</b>${mini(rev(P), 36)}</div>`, sup = (n, m, s) => rows(s.map(z => [`${esc(n)}의 ${z.how} ${E[z.y]}`, `${esc(m)}에게 ${z.lv === '없음' ? '드러나지 않음' : `${z.lv} (${z.n}개 중 ${z.k}개)`}`]));
   const el = R.el(PA[2][0]), e2 = R.el(PB[2][0]), rl = [`둘 다 ${E[el]}`, `${E[el]}가 ${E[e2]}를 생함`, `${E[el]}가 ${E[e2]}를 극함`, `${E[e2]}가 ${E[el]}를 극함`, `${E[e2]}가 ${E[el]}를 생함`][M.r].replace(/([목금])가/, '$1이').replace(/(화|토|수)를|([목금])를/, (m, a, b) => a ? a + '를' : b + '을');
-  return sec(`<div class="row2">${who(p, PA)}${who(o, PB)}</div>`, `<a class="btn soft" href="#/p/${p.id}/match">상대 바꾸기</a>`, seg('kind', T.KINDS.map(k => [k, k]), K), (!PA[3] || !PB[3]) ? '<p class="s">출생시각을 모르는 사람이 있어 시주를 빼고 봄. 시주에 따라 달라질 수 있음.</p>' : '', (r.list.length > 1 || q.list.length > 1) ? '<p class="s">가능한 결과가 여럿인 사람은 원국 화면에서 고른 결과로 봄.</p>' : '')
+  return sec(`<div class="row2">${who(p, PA)}${who(o, PB)}</div>`, `<a class="btn soft" href="#/p/${p.id}/match">상대 바꾸기</a>`, seg('kind', T.KINDS.map(k => [k, k]), K), (!PA[3] || !PB[3]) ? note('출생시간이 포함되지 않음', `${[!PA[3] && p, !PB[3] && o].filter(Boolean).map(z => esc(z.name)).join(', ')}: 태어난 날까지(연·월·일)만으로 봄. 시간을 알면 풀이가 달라질 수 있음`) : '', (r.list.length > 1 || q.list.length > 1) ? '<p class="s">가능한 결과가 여럿인 사람은 원국 화면에서 고른 결과로 봄.</p>' : '')
     + paras(T.pairText(M, K, p.name, o.name))
     + sec(h2('두 사람이 지금 지나는 10년'), rows([[esc(p.name), lk(A)], [esc(o.name), lk(B)]]))
     + sec(note('궁합 기준은 초안임', '아직 확정하지 않은 기준서로 풀이함. 점수나 좋고 나쁨의 등급은 매기지 않으며, 사이가 잘되고 안되고를 정해 주는 것이 아님'))
@@ -417,7 +418,7 @@ function render(keep) {
     const p = DB.get(b), r = calc(p), i = chosen(p, r); cur = b; if (c !== 'luck') luckSel = null;
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
-    else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
+    else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${r.list[i].chart && r.list[i].unknown && !['chart', 'match', undefined].includes(c) ? noHour() : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
   } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
