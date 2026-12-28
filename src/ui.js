@@ -159,7 +159,7 @@ function diffTable(r) {
   return it.length ? `<details><summary>달라지는 항목 견주기</summary><div><table><thead><tr><th>항목</th>${c.map(x => `<th>${esc(x.label)}</th>`).join('')}</tr></thead><tbody>${it.map(([n, v]) => `<tr><th>${n}</th>${v.map(t => `<td>${t}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
 }
 const MODE = { none: '보정 안 함', lon: '경도만 보정', sun: '진태양시' };
-const phead = p => head(esc(p.name), '#/people', `<a class="ib" href="#/edit/${p.id}" aria-label="고치기">${ic('edit')}</a>`, birthText(p));
+const phead = p => head(esc(p.name), '#/people', `<a class="ib pdf" href="#/p/${p.id}/pdf" aria-label="PDF로 저장">PDF</a><a class="ib" href="#/edit/${p.id}" aria-label="고치기">${ic('edit')}</a>`, birthText(p));
 
 function chartView(p, r, i) {
   const x = r.list[i], c = x.chart, P = c.pillars, J = R.judge(P), inn = R.inner(P), cnt = [0, 0, 0, 0, 0]; P.filter(Boolean).forEach(q => { cnt[R.elOf(q[0])]++; cnt[R.elOf(q[1])]++; });
@@ -257,6 +257,42 @@ function matchView(p, r, i, oid) {
     + fold('전문 용어로 본 근거', h2('두 사람의 일간', M.gan), `<div style="display:grid;grid-template-columns:72px 1fr 72px;gap:12px;align-items:center">${tile(M.a)}<div style="text-align:center;font-size:16px;line-height:1.6"><b>${rl}</b><br>${esc(p.name)}에게 ${hj(M.b)}은 ${M.ab}<br>${esc(o.name)}에게 ${hj(M.a)}은 ${M.ba}</div>${tile(M.b)}</div>`, h2('용신별로 채우는 정도'), sup(p.name, o.name, M.s1), sup(o.name, p.name, M.s2), h2('그 밖의 합과 충', '앞이 ' + esc(p.name)), rows(M.list), '<p class="s">대부분의 두 사람에게 합과 충이 함께 나타남. 풀이의 결론에는 쓰지 않으며, 합이 되어 오행이 바뀐다고 보지 않음.</p>') + GLOSS() + AI + aiBox(p, 'match', A, o.id + '|' + K, B);
 }
 
+// ---------- PDF로 저장 ----------
+// PC는 고른 폴더에 바로 저장함. 휴대폰 브라우저는 폴더에 직접 쓸 수 없어 공유 창으로 드라이브에 보냄
+const PARTS = [['원국', chartView], ['풀이', readingView], ['총괄', totalView], ['오늘', dayView], ['대운', luckView], ['연운', yearView]];
+let pdf = {}, pdfDir = null;
+function pdfPage(p) {
+  if (pdf.id !== p.id && !pdf.busy) pdf = { id: p.id }; const b = pdf.busy ? 'disabled' : '', mine = pdf.id === p.id;
+  return `${head('PDF로 저장', `#/p/${p.id}/chart`, '', esc(p.name))}<div class="body">${sec(h2('담는 내용'), `<p class="p">${PARTS.map(k => k[0]).join(', ')}을 요약과 함께 한 파일로 만듦. 접어 둔 내용도 모두 펼쳐 넣음.</p>`, '<p class="s">오늘은 만드는 날, 대운은 지금 지나는 10년, 연운은 올해(12월에는 다음 해)의 풀이임. 궁합은 넣지 않음.</p>')}
+${canDir ? sec(h2('저장할 폴더'), rows([['폴더', pdfDir ? esc(pdfDir.name) : '아직 고르지 않음']]), `<button class="btn" data-act="pdfsave" ${b}>${pdf.busy || (pdfDir ? 'PDF로 저장' : '폴더를 고르고 저장')}</button>`, pdfDir ? `<button class="btn soft" data-act="pdfdir" ${b}>폴더 바꾸기</button>` : '<p class="s">폴더는 처음 한 번만 고름. 다음부터는 그 폴더에 바로 저장함.</p>')
+    : sec(h2('만들어 보내기'), pdf.file && mine ? `<button class="btn" data-act="pdfsend">드라이브로 보내기(공유)</button><p class="s">공유 창에서 드라이브(Drive)를 누르고, 위치(Location)에서 저장할 폴더를 고른 뒤 저장(Save)을 누름.</p><button class="btn soft" data-act="pdfdown">이 기기에 내려받기</button>` : `<button class="btn" data-act="pdfmake" ${b}>${pdf.busy || 'PDF 만들기'}</button><p class="s">다 만들면 보내기 단추가 나옴.</p>`)}
+${pdf.done && mine ? sec(`<div class="box" role="status">${esc(pdf.done)}</div>`) : ''}${sec('<p class="s">PDF는 암호로 잠기지 않으며 이름과 출생정보가 들어 있음. 다른 사람에게 보낼 때 조심해야 함.</p>')}</div>${foot('chart')}`;
+}
+async function makePdf() {
+  const p = DB.get(cur), r = calc(p), i = chosen(p, r), S = DB.S, say = t => { pdf.busy = t + '…'; if (DB.S && location.hash.endsWith('/pdf')) render(true); }; if (r.error) throw new Error(r.error);
+  pdf = { id: p.id }; say('풀이를 모으는 중');
+  try {
+    const [M, D] = await Promise.all([import('./pdf.js'), import('./pdfdoc.js')]), t = C.parts(C.nowReal()), nm = stamp() + '_사주풀이_' + p.name.replace(/[\\/:*?"<>|\s.]+/g, '_') + '.pdf', birth = birthText({ ...p, place: p.place && { name: p.place.name.replace(/&/g, '') } });
+    const o = await M.make(D.build({ name: p.name, birth, made: `${C.fmtDate(t.slice(0, 3))} ${two(t[3])}:${two(t[4])}`, views: PARTS.map(([n, f]) => [n, f(p, r, i)]) }), { title: `${p.name} 사주 풀이`, foot: 'AI가 작성한 참고용 풀이임', say });
+    if (DB.S !== S) return null; pdf.file = new File([o.blob], nm, { type: 'application/pdf' }); pdf.info = `${o.pages}쪽, ${o.size}`; return pdf.file;
+  } finally { pdf.busy = ''; if (DB.S !== S) pdf = {}; }
+}
+async function pickPdfDir() { pdfDir = await showDirectoryPicker({ id: 'sajupdf', mode: 'readwrite' }); await DB.kvSet('pdfdir', pdfDir); }
+async function savePdf() {
+  if (pdf.busy) return; if (!pdfDir) await pickPdfDir();
+  if ((await pdfDir.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await pdfDir.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('폴더를 쓸 수 있게 허용해야 함');
+  try {
+    const f = await makePdf(); if (!f) return;
+    try { const w = await (await pdfDir.getFileHandle(f.name, { create: true })).createWritable(); await w.write(f); await w.close(); } catch (e) { if (e.name !== 'NotFoundError') throw e; pdfDir = null; await DB.kvDel('pdfdir'); throw new Error('고른 폴더가 없어졌음. 폴더를 다시 골라야 함'); }
+    pdf.done = `"${pdfDir.name}" 폴더에 저장함: ${f.name} (${pdf.info})`; pdf.file = null; toast('PDF를 저장함');
+  } finally { if (DB.S) render(true); }
+}
+const downPdf = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(pdf.file); a.download = pdf.file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('내려받기 폴더에 저장함'); };
+async function sendPdf() {
+  const f = pdf.file; if (!navigator.canShare?.({ files: [f] })) return downPdf();
+  try { await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return toast('보내지 않음'); throw e; }
+}
+
 // ---------- AI ----------
 const packJ = P => { const J = R.judge(P), t = T.reading(P, J); return { 간지: { 연주: P[0], 월주: P[1], 일주: P[2], 시주: P[3] || '모름' }, 십신: P.map((p, i) => p && { 자리: ['연', '월', '일', '시'][i], 천간: i === 2 ? '일간' : R.god(J.d, p[0]), 지지: R.godZ(J.d, p[1]), 지장간: [...R.H[p[1]]].map(g => g + ' ' + R.god(J.d, g)) }).filter(Boolean), 강약: J.grade, 억부용신: J.eok.map((e, i) => `${E[e]}(${R.REL[J.ek[i]]})`), 조후용신: J.jo.map(e => E[e]), 억부와조후: J.cmp || '조후 미정', 격국: R.gyeok(P).map(g => ({ 이름: g.name, 다루는법: g.way, 상신후보: g.sang.map(s => `${s.rel}(${E[s.e]})`) })), 특수: J.sp || '없음', 합충: R.inner(P).list.map(x => x.join(' ')), 십신별힘: t.filter(x => x.topic).map(x => x.basis[0]) }; };
 const packL = (P, z, n) => { const J = R.judge(P); return { 간지: z, 십신: [R.god(J.d, z[0]), R.godZ(J.d, z[1])], 판정: R.luckTotal(z, J).rows.map(r => `${r.how} ${E[r.y]}: 천간 ${r.v[0]}, 지지 ${r.v[1]}`), 종합: R.luckTotal(z, J).total, 원국과작용: R.against(P, z, n).map(x => x.join(' ')) }; };
@@ -348,7 +384,7 @@ ${!sy.pass ? sec(h2('PC·휴대폰 자료 합치기'), '<p class="s">구글 드�
 <div class="gap"></div>${sec(h2('계산 기준'), '<b style="font-size:16px">밤 11시~자정 출생의 일주</b>', seg('zi', [['0', '자정에 바뀜'], ['1', '밤 11시에 바뀜']], s.set.zi ? '1' : '0'), '<b style="font-size:16px">태양시 대표값</b>', seg('mode', [['sun', '진태양시'], ['lon', '경도만'], ['none', '안 함']], s.set.mode), '<p class="s">고르지 않은 방식도 결과가 다르면 원국 화면에 함께 표시함.</p>')}
 <div class="gap"></div>${sec(h2('AI 상세 풀이', '선택 기능'), s.ai.key ? `<p class="s">API 키가 들어 있음(끝 4자리 ${esc(s.ai.key.slice(-4))}). 키는 암호화하여 이 기기에만 두고 합치기 파일에 넣지 않음.</p><button class="btn soft" data-act="delkey">키 지우기</button>` : '<div class="f"><label for="ak">Claude API 키</label><input id="ak" type="password" autocomplete="off" placeholder="sk-ant-..."></div><button class="btn line" data-act="setkey">키 저장</button>', '<p class="s">쓸 때마다 Anthropic에 사용료를 냄. 간지·괘와 판정값, 질문 분야만 보내며 Anthropic이 30일 동안 보관함. 콘솔에서 월 사용 한도를 정해 두는 것이 좋음.</p>')}
 <div class="gap"></div>${sec(h2('보안'), rows([['자료 암호화', '켜짐(AES-256)'], ['자동 잠금', '화면을 떠나고 3분 뒤<br>켜 둔 채 10분 동안 쓰지 않을 때']]), '<details><summary>비밀번호 바꾸기</summary><div><div class="f"><label for="p0">지금 비밀번호</label><input id="p0" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label for="p1">새 비밀번호 6자리</label><input id="p1" type="password" inputmode="numeric" maxlength="6"></div><button class="btn line" data-act="chpin">바꾸기</button></div></details>', '<button class="btn soft" data-act="lock">지금 잠그기</button>', '<a class="link" href="#/restore"><span>지운 자료·백업 되살리기</span>' + ic('next', 22) + '</a>', '<p class="s">비밀번호를 잊으면 이 기기의 자료를 열 방법이 없음. 자료를 자주 합쳐 두면 합치기 암호로 되살릴 수 있음.</p>', '<p class="s">지운 기록은 30일 동안 되살릴 수 있고, 그 뒤 앱을 열 때 내용을 비움. 드라이브의 날짜별 백업에는 최근 14일치가 더 남을 수 있음. 보관한 얼굴·손 사진은 암호로 잠기지 않은 채 구글 드라이브에 있음.</p>')}
-<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', FACESTD], ['손금기준서', PALMSTD], ['총괄기준서', TOTAL.STD], ['타로기준서', TAROT + ' 초안'], ['관심운세기준서', W.STD + ' 초안'], ['운세상세기준서', F.STD + ' 초안'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0). 타로 그림: 1909년 William Rider & Son 판(그림 Pamela Colman Smith, 저작권 보호기간 끝남), Holly Voley 스캔을 Taro\'s Tarot(tarostarot.com)에서 받음. 타로 원전: A. E. Waite, The Pictorial Key to the Tarot(1911). 궁금한 운세 순위: 엠브레인 조사(만 19~59세, 2022년 1월 보도)와 알바천국 조사(10~30대 회원 1,608명, 2017년 12월).</p></div></details>')}</div>${foot('data')}`;
+<div class="gap"></div>${sec(h2('적용한 자료'), rows([['절입 시각', '천문연 2026-12-17 판'], ['계산기준서', C.STANDARD], ['사주해석기준서', '2612221635'], ['주역해석기준서', '2612221615'], ['궁합기준서', '2612221646 초안'], ['관상기준서', FACESTD], ['손금기준서', PALMSTD], ['총괄기준서', TOTAL.STD], ['타로기준서', TAROT + ' 초안'], ['관심운세기준서', W.STD + ' 초안'], ['운세상세기준서', F.STD + ' 초안'], ['앱 판', VERSION]]), '<details><summary>자료 출처</summary><div><p class="s">절기·음양력: 한국천문연구원. 음양력 표: korean_lunar_calendar. 시·군·구 경도: 통계청 행정구역 경계(2018)의 면적 중심, southkorea-maps. 주역 원문: The Ask Yi I Ching(manpo, CC BY 4.0)의 원문을 정체자로 바꾸고, 어찬주역절중 무영전본 효사(yigua.art, 웹사이트 전재 자료)와 대조함. 우리말 뜻은 새로 씀. 한자 글꼴: Noto Serif KR(SIL OFL). PDF 글꼴: Noto Sans KR(SIL OFL). 관상 구절: 신상전편(ncc.com.tw)과 마의신상(daoisms.com.cn)의 전사본. 얼굴 찾기: MediaPipe(Google, Apache 2.0). 타로 그림: 1909년 William Rider & Son 판(그림 Pamela Colman Smith, 저작권 보호기간 끝남), Holly Voley 스캔을 Taro\'s Tarot(tarostarot.com)에서 받음. 타로 원전: A. E. Waite, The Pictorial Key to the Tarot(1911). 궁금한 운세 순위: 엠브레인 조사(만 19~59세, 2022년 1월 보도)와 알바천국 조사(10~30대 회원 1,608명, 2017년 12월).</p></div></details>')}</div>${foot('data')}`;
 };
 const FN = { memo: '되돌아본 글·메모', add: '더 뽑은 카드', kind: '물음의 종류', q: '질문', name: '이름', rel: '관계', sex: '성별', date: '출생일', time: '출생시각', place: '출생지', pick: '고른 결과', want: '궁금한 운세', _del: '삭제 여부' };
 const fv = (k, v) => k === 'add' && v ? cardOf(v.card).c.name : k === 'date' ? `${CAL[v.cal]} ${C.fmtDate([v.y, v.m, v.d])}${v.leap === 'yes' ? '(윤달)' : ''}` : k === 'time' ? (v.noTime ? '모름' : `${two(v.h)}:${two(v.mi)}${v.corrected ? ' (보정한 시각)' : ''}`) : k === 'place' ? (v ? nowName(v.name) : '모름') : k === 'sex' ? (v === 'm' ? '남' : '여') : k === '_del' ? (v ? '삭제함' : '남겨 둠') : k === 'want' ? Object.entries(v).map(([n, on]) => `${W.ITEMS[n] || n} ${on ? '더함' : '뺌'}`).join(', ') || '나이별 기본 다섯 가지' : typeof v === 'object' ? JSON.stringify(v).slice(0, 80) : v || '(비어 있음)';
@@ -429,13 +465,13 @@ async function key(n) {
   try {
   if (isNew) { if (!pin1) { pin1 = v; return lockUpd(); } if (pin1 !== v) { pin1 = null; lockMsg = '두 번호가 다름. 처음부터 다시 누르세요'; return lockUpd(); } working = true; lockUpd(); await DB.create(v); pin1 = null; }
   else { working = true; lockUpd(); const r = await DB.unlock(v); if (!r.ok) { working = false; lockMsg = r.wait ? `${r.wait}초 뒤에 다시 해야 함` : `비밀번호가 다름(${r.bad}번째)`; return lockUpd(); } }
-  working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
+  working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; pdfDir = (await DB.kvGet('pdfdir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
+async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt.q = ''; lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); TAROTUI.flush().catch(console.error); } else if (DB.S && free() && Date.now() - hid > 180000) lock(); else auto(); });
 // 켜 둔 채 10분 동안 만지지 않아도 잠금. 풀이를 쓰거나 합치거나 사진을 살피는 동안은 잠그지 않음
-const free = () => !busy && !syncing && !bk.busy && !FACE.busy() && !PALM.busy(); let used = Date.now();
+const free = () => !busy && !syncing && !pdf.busy && !bk.busy && !FACE.busy() && !PALM.busy(); let used = Date.now();
 for (const k of ['pointerdown', 'keydown', 'input', 'wheel', 'touchmove']) document.addEventListener(k, () => { used = Date.now(); }, { passive: true, capture: true });
 setInterval(() => { if (DB.S && !document.hidden && free() && Date.now() - used > 600000) lock(); }, 15000);
 
@@ -451,6 +487,7 @@ function render(keep) {
     const p = DB.get(b), r = calc(p), i = chosen(p, r); cur = b; if (c !== 'luck') luckSel = null;
     if (r.error) h = phead(p) + sec(note('계산할 수 없음', r.error)) + foot('chart');
     else if (c === 'basis') h = basisView(p, r, i);
+    else if (c === 'pdf') h = pdfPage(p);
     else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${r.list[i].chart && r.list[i].unknown && !['chart', 'match', undefined].includes(c) ? noHour() : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
   } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'tarot') h = TAROTUI.view(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView(); else if (a === 'restore') h = restoreView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
@@ -507,6 +544,7 @@ const ACT = {
   setpass: async () => { const a = val('#sp'), b = val('#sp2'); if (a.length < 10) return toast('10자 이상으로 정해야 함'); if (a !== b) return toast('두 암호가 다름'); DB.S.sync.pass = a; await DB.save(); toast('암호를 정함. 다른 기기에도 같은 암호를 넣어야 함'); render(true); },
   chpass: async () => { if (confirm('합치기 암호를 바꾸면 두 기기 모두 새 암호로 넣어야 함. 바꿀까요?')) { DB.S.sync.pass = ''; await DB.save(); render(true); } },
   gsync: () => gsync(), gredir: () => G.redirect(DB.S.sync.hint), gforget: async () => { DB.S.sync.hint = ''; await DB.save(); G.forget(); render(true); toast('합치기를 누르면 계정을 다시 고름'); },
+  pdfsave: savePdf, pdfdir: async () => { await pickPdfDir(); render(true); }, pdfmake: async () => { if (pdf.busy) return; try { if (await makePdf()) pdf.done = `다 만듦: ${pdf.file.name} (${pdf.info})`; } finally { if (DB.S) render(true); } }, pdfsend: sendPdf, pdfdown: downPdf,
   syncdir: syncDir, pull: () => $('.page #pullf').click(), push, lock,
   setkey: async () => { const k = val('#ak').trim(); if (!k.startsWith('sk-ant-')) return toast('sk-ant- 로 시작하는 키를 넣어야 함'); DB.S.ai.key = k; await DB.save(); toast('키를 저장함'); render(true); }, delkey: async () => { DB.S.ai.key = ''; await DB.save(); render(true); },
   chpin: async () => { const b = val('#p1'); if (!/^\d{6}$/.test(b)) return toast('숫자 6자리로 정해야 함'); toast(await DB.changePin(val('#p0'), b) ? '비밀번호를 바꿈' : '지금 비밀번호가 다름'); render(true); },

@@ -4,6 +4,7 @@
 
 - `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더)
 - `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
+- PDF 저장: `src/pdfdoc.js`가 풀이 화면을 보고서의 글로 바꾸고 `src/pdf.js`가 A4 PDF로 만듦. 시험은 `test/pdf.py`
 
 ## 자료 출처
 
@@ -16,6 +17,6 @@
 - 손금 풀이의 근거: Cheiro, Palmistry for All(1916), Leo Markun, What You Should Know About Palmistry(1927), 프로젝트 구텐베르크
 - 얼굴·손 찾기: MediaPipe Tasks Vision 0.10.21(Google, Apache License 2.0). 모델은 구글의 공식 주소에서 기기가 직접 받음
 - 타로 그림: 1909년 William Rider & Son 판(그림 Pamela Colman Smith, 보호기간 끝남), Holly Voley 스캔을 Taro's Tarot(tarostarot.com)에서 받아 테두리를 자름. 원전의 뜻: A. E. Waite, The Pictorial Key to the Tarot(1911). 풀이 문장은 src/tarotdata.js
-- 한자 글꼴: Noto Serif KR(SIL Open Font License 1.1)
+- 한자 글꼴: Noto Serif KR(SIL Open Font License 1.1). PDF 글꼴: Noto Sans KR(같은 허가, public/pdf). 한글 전체와 앱에 쓰는 글자만 남겨 gzip으로 묶음
 
 풀이는 AI가 작성한 참고용이며 계산과 해석의 정확성을 보증하지 않음.
