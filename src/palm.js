@@ -1,6 +1,7 @@
-// 손금: 손을 찾아 바르게 세울 점을 주고, 사용자가 고른 모양의 문장을 고름(손금기준서). 선은 앱이 읽지 않음. 사진은 기기 밖으로 보내지 않음.
+// 손금: 손을 찾아 바르게 세우고, 사진에서 읽거나 사용자가 고친 모양의 문장을 고름(손금기준서). 선 읽기는 palmline.js. 사진은 기기 밖으로 보내지 않음.
 import { open } from './parts.js';
-export const STD = '2612231523';
+import { BASE, W, H as HT, trace, shape } from './palmline.js';
+export const STD = '2612281123';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', HASH = 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1';
 let lm = null;
 export const load = () => lm ||= open(MODEL, HASH, 7819105, (v, files, base) => v.HandLandmarker.createFromOptions(files, { baseOptions: base, runningMode: 'IMAGE', numHands: 2 })).catch(e => { lm = null; throw e; });
@@ -29,12 +30,22 @@ export function frame(P) {
 }
 /** 지문이 남지 않게 가릴 손가락 끝마디: [시작점, 끝점, 굵기] */
 export const tips = P => [[3, 4, 1.25], [7, 8, 1], [11, 12, 1], [15, 16, 1], [19, 20, 1]].map(([j, t, k]) => [[P[j][0] * .7 + P[t][0] * .3, P[j][1] * .7 + P[t][1] * .3], [P[t][0] * 1.3 - P[j][0] * .3, P[t][1] * 1.3 - P[j][1] * .3], dist(P[5], P[9]) * k]);
-/** 네 선의 대략 위치. 손목·검지 뿌리·새끼 뿌리의 자리에 맞춘 그림일 뿐 사진에서 찾은 선이 아님 */
-export const GUIDE = { heart: [[465, 365], [380, 375], [300, 340], [265, 275]], head: [[185, 330], [270, 355], [350, 395], [430, 455]], life: [[185, 330], [270, 400], [300, 520], [290, 640]], fate: [[330, 645], [338, 540], [335, 430], [325, 320]] };
-export function guide(R) {
-  const [o, p, q] = [[330, 680], [210, 250], [450, 300]], u = [p[0] - o[0], p[1] - o[1]], v = [q[0] - o[0], q[1] - o[1]], D = u[0] * v[1] - u[1] * v[0];
-  const f = ([x, y]) => { x -= o[0]; y -= o[1]; const s = (x * v[1] - y * v[0]) / D, t = (u[0] * y - u[1] * x) / D; return [0, 1].map(i => R[0][i] + s * (R[5][i] - R[0][i]) + t * (R[17][i] - R[0][i])); };
-  return Object.fromEntries(Object.entries(GUIDE).map(([k, L]) => [k, L.map(f)]));
+/** 손목과 손가락 뿌리 네 점을 표준 자리(BASE)에 가장 가깝게 옮기는 변환 [a, b, c, d, e, f] (x' = ax + cy + e, y' = bx + dy + f) */
+export function toBase(P) {
+  const Q = [0, 5, 9, 13, 17].map(i => P[i]), n = Q.length, mx = Q.reduce((s, q) => s + q[0], 0) / n, my = Q.reduce((s, q) => s + q[1], 0) / n; let xx = 0, xy = 0, yy = 0;
+  for (const [x, y] of Q) { xx += (x - mx) ** 2; xy += (x - mx) * (y - my); yy += (y - my) ** 2; }
+  const D = xx * yy - xy * xy, o = [0, 1].map(k => { const m = BASE.reduce((s, q) => s + q[k], 0) / n; let u = 0, v = 0; Q.forEach(([x, y], i) => { u += (x - mx) * (BASE[i][k] - m); v += (y - my) * (BASE[i][k] - m); }); const p = (u * yy - v * xy) / D, q = (v * xx - u * xy) / D; return [p, q, m - p * mx - q * my]; });
+  return [o[0][0], o[1][0], o[0][1], o[1][1], o[0][2], o[1][2]];
+}
+const undo = ([a, b, c, d, e, f]) => { const D = a * d - b * c; return ([x, y]) => [(d * (x - e) - c * (y - f)) / D, (a * (y - f) - b * (x - e)) / D]; };
+/** 사진에서 선을 읽음. P는 사진의 점, R은 바르게 세운 그림의 점. 돌려주는 선의 좌표는 바르게 세운 그림의 것임 */
+export function find(cv, P, R) {
+  const k = 4, c = document.createElement('canvas'); c.width = W * k; c.height = HT * k; const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(...toBase(P).map(v => v * k / 2)); g.drawImage(cv, 0, 0);
+  const s = g.getImageData(0, 0, c.width, c.height).data, px = new Uint8ClampedArray(W * HT * 4); // 4x4칸의 평균으로 줄여 잔무늬를 누름
+  for (let y = 0; y < HT; y++) for (let x = 0; x < W; x++) for (let j = 0; j < 3; j++) { let v = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) v += s[((y * k + b) * W * k + x * k + a) * 4 + j]; px[(y * W + x) * 4 + j] = v / 16; }
+  const t = trace(px), r = shape(t), back = undo(toBase(R)), lines = {}; for (const q of Object.keys(LINE)) if (r.ok[q]) lines[q] = t[q].path.map(back);
+  return { shape: r.s, close: r.close, lines };
 }
 export const LINE = { heart: '감정선', head: '두뇌선', life: '생명선', fate: '운명선' }, COLOR = { heart: '#C0392B', head: '#1E7A46', life: '#1F4FA3', fate: '#7D3C98' };
 export const HAND = { left: '왼손', right: '오른손' };
@@ -64,6 +75,8 @@ export const TEXT = {
   life: { high: ['생명선이 검지 쪽 높은 곳에서 시작하는 모양입니다. 옛 책에서는 스스로를 다스리는 힘과 목표를 향한 마음에 이어 적었습니다.', [['검지 아래 언덕 쪽으로 높으면 자제력과 포부', C]]] },
   fate: { wrist: ['운명선이 손목 쪽에서 곧게 올라가는 모양입니다. 옛 책에서는 약지 아래의 선도 함께 뚜렷할 때 좋은 모양으로 적었습니다.', [['약지 아래의 태양선이 뚜렷할 때 좋게 봄', C]]], life: ['운명선이 생명선에서 갈라져 올라가는 모양입니다. 옛 책에서는 스스로 애써서 이루는 모양으로 적었습니다.', [['본인의 노력과 실력으로 이룸', C]]] },
 };
+/** 선마다 옛 책이 무엇을 보는 선으로 적었는지. 수명과 건강을 말한 생명선은 넣지 않음 */
+export const ABOUT = { heart: ['옛 책에서는 감정선을 애정과 우정처럼 마음을 주고받는 일을 보는 선으로 적었습니다.', [['마음을 주고받는 사이의 선', M]]], slope: ['옛 책에서는 두뇌선을 생각하는 방식을 보는 선으로 적었습니다.', [['생각의 선이라고도 부름', C]]], fate: ['옛 책에서는 운명선을 하는 일과 이루어 가는 과정을 보는 선으로 적었습니다.', [['하는 일과 이룬 것의 선', M]]] };
 export const NONE = '이 모양은 앱에서 풀이하지 않습니다.', LIFE = '생명선의 길이는 수명과 관계가 없습니다. 짧거나 끊겨 보여도 걱정하실 일이 아닙니다.';
 export const END = '옛 손금책의 글을 쉽게 옮긴 재미로 보는 풀이입니다. 손금으로 성격, 능력, 건강, 앞날을 알 수 없습니다. AI가 작성한 참고용입니다.';
 /** 한 줄로 이어진 손금은 두 선을 나눌 수 없어 감정선과 두뇌선의 물음을 뺌 */
