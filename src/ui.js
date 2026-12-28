@@ -16,6 +16,7 @@ import { STD as FACESTD } from './face.js';
 import { STD as PALMSTD } from './palm.js';
 import { askBox, blocked, always } from './ask.js';
 import { findPlaces, nowName } from './places.js';
+import { findName } from './find.js';
 import YI from '../data/yi.json' with { type: 'json' };
 import PLACES from '../data/places.json' with { type: 'json' };
 
@@ -24,7 +25,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const today = () => Math.floor(C.nowReal() / 1440), E = R.E;
 const hj = s => `<span class="hj">${s}</span>`;
 let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1500 + m.length * 70); };
-const IC = { back: '<path d="M15 5l-7 7 7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', people: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', chart: '<path d="M5 4v16M10 4v16M15 4v16M20 4v16"/>', yi: '<path d="M4 6h16M4 12h6M14 12h6M4 18h16"/>', face: '<path d="M12 3c5 0 7 3 7 7 0 6-3 11-7 11S5 16 5 10c0-4 2-7 7-7zM8.5 10.5h1.5M14 10.5h1.5M12 11v3.5M9.5 17c1.5 1 3.5 1 5 0"/>', data: '<path d="M4 7c0-4 16-4 16 0v10c0 4-16 4-16 0zM4 7c0 4 16 4 16 0M4 12c0 4 16 4 16 0"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', del: '<path d="M9 6h11v12H9l-5-6zM12 10l4 4M16 10l-4 4"/>', next: '<path d="M9 5l7 7-7 7"/>', warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.5"/>' };
+const IC = { back: '<path d="M15 5l-7 7 7 7"/>', people: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', chart: '<path d="M5 4v16M10 4v16M15 4v16M20 4v16"/>', yi: '<path d="M4 6h16M4 12h6M14 12h6M4 18h16"/>', face: '<path d="M12 3c5 0 7 3 7 7 0 6-3 11-7 11S5 16 5 10c0-4 2-7 7-7zM8.5 10.5h1.5M14 10.5h1.5M12 11v3.5M9.5 17c1.5 1 3.5 1 5 0"/>', data: '<path d="M4 7c0-4 16-4 16 0v10c0 4-16 4-16 0zM4 7c0 4 16 4 16 0M4 12c0 4 16 4 16 0"/>', edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', del: '<path d="M9 6h11v12H9l-5-6zM12 10l4 4M16 10l-4 4"/>', next: '<path d="M9 5l7 7-7 7"/>', warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.5"/>' };
 const ic = (n, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${IC[n]}</svg>`;
 const tile = (c, lab = true) => { const e = R.elOf(c); return `<div class="tile e${e}">${hj(c)}${lab ? `<i>${E[e]}</i>` : ''}</div>`; };
 const mini = (P, w = 30) => `<div class="mini" style="--w:${w}px" role="img" aria-label="${P.map(p => p ? C.kor(p) : '모름').join(' ')}">${P.map(p => p ? `<div>${tile(p[0], false)}${tile(p[1], false)}</div>` : '<div><div class="q">?</div></div>').join('')}</div>`;
@@ -72,11 +73,11 @@ const RELS = ['가족', '친척', '친구', '직장', '기타'];
 const people = () => DB.list('person').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
 // ---------- 인물 목록 ----------
-let flt = { q: '', rel: '전체' };
+let flt = { q: '' }; // 이름을 넣기 전에는 저장한 사람을 보여 주지 않음
 function listRows() {
-  const q = flt.q.trim().toLowerCase();
-  const L = people().filter(p => (flt.rel === '전체' || p.rel === flt.rel) && (!q || [p.name, p.rel, p.memo].join(' ').toLowerCase().includes(q)));
-  if (!L.length) return `<div class="empty"><p>${people().length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${people().length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. ${useG() && DB.S.sync.pass ? '위의 합치기를 눌러야 보임</p>' : '자료 메뉴에서 합쳐야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>'}`}</div>`;
+  const all = people(), L = findName(all, flt.q);
+  if (all.length && !flt.q.trim()) return '<div class="empty"><p>이름을 넣으면 저장한 사람이 여기에 나타남</p></div>';
+  if (!L.length) return `<div class="empty"><p>${all.length ? '찾는 사람이 없음' : '아직 저장한 사람이 없음'}</p>${all.length ? '' : `<a class="btn" href="#/add">첫 인물 추가</a><p class="s">${esc(DB.S.devName === 'PC' ? '휴대폰' : 'PC')}에서 저장한 사람은 자동으로 나타나지 않음. ${useG() && DB.S.sync.pass ? '아래의 합치기를 눌러야 보임</p>' : '자료 메뉴에서 합쳐야 보임</p><a class="btn line" href="#/data">다른 기기 자료 가져오기</a>'}`}</div>`;
   return L.map(p => {
     const r = calc(p), x = r.list[chosen(p, r)]; if (!x) return '';
     const n = [p.date.cal === 'unknown' ? '달력 미확인' : p.date.leap === 'unknown' ? '윤달 미확인' : '', p.time.noTime ? '출생시각 모름' : '', r.list.length > 1 ? `결과 ${r.list.length}개` : '', x.chart.clock?.dst ? '서머타임 적용' : ''].filter(Boolean).join(' · ');
@@ -84,8 +85,8 @@ function listRows() {
   }).join('') + '<p class="xs" style="padding:14px 20px">기둥은 왼쪽부터 시·일·월·연주 순서임</p>';
 }
 const pending = () => DB.S.conflicts.length ? `<a class="note" style="border-radius:0" href="#/merge">${ic('warn')}<div><b>다르게 고친 내용 ${DB.S.conflicts.length}건</b><br>남길 내용을 골라야 함</div></a>` : DB.S.sync.pass && useG() ? `<div style="padding:0 20px 12px">${syncBtn(DB.S.dirty.length ? '' : 'soft').replace('>합치기<', `>${DB.S.dirty.length ? `합치기(새 내용 ${DB.S.dirty.length}건)` : '합치기'}<`)}</div>` : DB.S.sync.pass && DB.S.dirty.length ? `<a class="note" style="border-radius:0" href="#/data"><div>아직 합치지 않은 자료 <b>${DB.S.dirty.length}건</b></div>${ic('next', 20)}</a>` : '';
-const listView = () => `${head('인물', null, `<a class="ib dark" href="#/add" aria-label="인물 추가">${ic('plus')}</a>`)}
-<div style="padding:4px 20px 12px;display:flex;flex-direction:column;gap:12px"><div class="f"><input type="search" data-in="q" aria-label="검색" placeholder="저장한 사람 찾기" value="${esc(flt.q)}"></div>${seg('rel', ['전체', ...RELS].map(x => [x, x]), flt.rel)}</div>${installBar()}${pending()}<div class="body rowsbox">${listRows()}</div>`;
+const listView = () => `${head('인물', null, `<a class="ib dark txt" href="#/add" aria-label="인물 추가">추가</a>`)}
+<div class="f" style="padding:4px 20px 12px"><input type="search" data-in="q" aria-label="이름으로 찾기" placeholder="이름으로 찾기" autocomplete="off" enterkeyhint="search" value="${esc(flt.q)}"></div><div class="body rowsbox">${listRows()}</div>${installBar()}${pending()}`;
 
 // ---------- 인물 입력 ----------
 let form = null;
@@ -506,12 +507,12 @@ function render(keep) {
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DB.S && /\/day$/.test(location.hash)) render(true); }); // 날이 바뀐 뒤 다시 열면 오늘로 맞춤
-addEventListener('hashchange', () => { render(); if (DB.S?.dirty.length) auto(); });
+addEventListener('hashchange', () => { flt.q = ''; render(); if (DB.S?.dirty.length) auto(); });
 const upd = (s, h) => { const e = $(s); if (e) e.innerHTML = h; };
 const lists = () => document.querySelectorAll('.rowsbox').forEach(e => { e.innerHTML = listRows(); });
 document.addEventListener('input', e => {
   const k = e.target.dataset.in; if (!k) return; const v = e.target.value;
-  if (k === 'q') { flt.q = v; lists(); }
+  if (k === 'q') { if (flt.q === v) return; flt.q = v; lists(); } // 이름을 누를 때 한글 조합이 끝나며 같은 값이 다시 와도 목록을 바꾸지 않음(누름이 사라지지 않게 함)
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k.startsWith('t.')) TAROTUI.input(k.slice(2), v);
   else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
@@ -560,7 +561,7 @@ const ACT = {
   keep: async d => { await DB.settle(+d.i, d.o === '1'); render(true); }, install: async () => { const p = prompt; prompt = null; await p.prompt(); render(true); },
 };
 const SEG = {
-  rel: v => { flt.rel = v; render(true); }, leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
+  leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
   ...TAROTUI.seg, yitab: v => { location.hash = { heluo: '#/yi/heluo', cast: '#/yi/cast', tarot: '#/tarot' }[v]; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
 };

@@ -16,6 +16,7 @@ h1,h2,h3,p{margin:0}
 .head .t{flex:1;min-width:0}.head small{font-size:14px;color:var(--sub);display:block}
 .ib{width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;flex:none}
 .ib.pdf{font-size:15px;font-weight:700;letter-spacing:.02em}.head .back{margin-left:-14px}.ib.dark{background:var(--ink);color:#fff}
+.ib.txt{width:auto;min-width:64px;padding:0 16px;font-size:17px;font-weight:700}
 .sec{padding:22px 20px;display:flex;flex-direction:column;gap:14px}
 .sec.dark{background:var(--ink);color:#fff}.sec.tight{gap:10px}
 .gap{height:8px;background:var(--soft)}
@@ -86,7 +87,7 @@ details{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}det
  #app.in>.page>*{width:100%;max-width:820px;margin-left:auto;margin-right:auto}
  #app.in>.page>.foot{display:none}
  #app.in>.page.people-page>*{display:none!important}
- #app.in>.page.people-page::before{content:"왼쪽에서 사람을 고르면 여기에 사주가 나옴";margin:auto;color:var(--sub)}
+ #app.in>.page.people-page::before{content:"왼쪽에서 이름을 찾아 고르면 여기에 사주가 나옴";margin:auto;color:var(--sub)}
  .person[aria-current]{background:var(--soft)}
  #toast{bottom:40px}
 }

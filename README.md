@@ -4,6 +4,7 @@
 
 - `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더). 풀이의 "자세히" 설명은 `src/more.js`
 - `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
+- 인물 화면의 이름 찾기는 `src/find.js`. 시험은 `test/find.mjs`, `test/find.py`
 - PDF 저장: `src/pdfdoc.js`가 풀이 화면을 보고서의 글로 바꾸고 `src/pdf.js`가 A4 PDF로 만듦. 시험은 `test/pdf.py`
 
 ## 자료 출처
