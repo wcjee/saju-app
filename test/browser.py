@@ -44,12 +44,12 @@ with sync_playwright() as p:
         go(m,'#/data'); fs=[(n,t) for n,t in a.evaluate(LS).items() if n.startswith('사주풀이_자료_PC')]
         P(m,'#pullf').set_input_files([{'name':n,'mimeType':'text/plain','buffer':t.encode()} for n,t in fs]); m.wait_for_timeout(1800)
     sync(); f=a.evaluate(LS); print(list(f)); ok(any(n.startswith('백업/') for n in f) and '가상' not in json.dumps(f,ensure_ascii=False),'PC 저장과 백업, 파일에 이름이 보이지 않음')
-    pull(); go(m,'#/people'); ok(P(m,'.person').count()==2,'휴대폰이 PC 자료를 받음')
+    pull(); go(m,'#/people'); P(m,'[data-in=q]').fill('가상'); ok(P(m,'.person').count()==2,'휴대폰이 PC 자료를 받음')
     edit(m,i1,'memo','휴대폰에서 적음'); edit(a,i1,'name','가상 갑 고침'); push(); go(a,'#/data'); sync(); go(a,f'#/p/{i1}/chart'); t=a.locator('.page'); ok('휴대폰에서 적음' in t.inner_text() and '가상 갑 고침' in t.inner_text(),'서로 다른 항목은 자동으로 합침')
     pull(); edit(a,i2,'h','11'); edit(m,i2,'h','22'); push(); go(a,'#/data'); sync(); go(a,'#/merge'); ok(P(a,'[data-act=keep]').count()==2 and '10:05' not in a.locator('.page').inner_text(),'같은 항목을 다르게 고치면 고르게 함'); a.screenshot(path='/tmp/s/merge.png')
     P(a,'[data-act=keep][data-o="1"]').click(); a.wait_for_timeout(300); go(a,'#/data'); sync(); pull(); go(m,'#/merge'); ok(P(m,'[data-act=keep]').count()==0,'고른 결과가 휴대폰에도 충돌 없이 반영됨'); go(m,f'#/p/{i2}/chart'); ok('22:05' in m.locator('.page').inner_text(),'고른 값이 맞음')
     push(); push(); go(a,'#/data'); sync(); k=[n for n in a.evaluate(LS)]; ok(sum(n.startswith('사주풀이_자료_휴대폰') for n in k)==1,'지난 휴대폰 파일은 백업 폴더로 옮김')
-    go(a,f'#/edit/{i2}'); P(a,'[data-act=delperson]').click(); a.wait_for_timeout(300); go(a,'#/data'); sync(); pull(); go(m,'#/people'); ok(P(m,'.person').count()==1,'삭제도 전달됨')
+    go(a,f'#/edit/{i2}'); P(a,'[data-act=delperson]').click(); a.wait_for_timeout(300); go(a,'#/data'); sync(); pull(); go(m,'#/people'); P(m,'[data-in=q]').fill('가상'); ok(P(m,'.person').count()==1,'삭제도 전달됨')
     bad=json.loads(list(a.evaluate(LS).values())[0]); bad['data']=bad['data'][:-8]+'AAAAAAA='; go(m,'#/data'); P(m,'#pullf').set_input_files([{'name':'x.txt','mimeType':'text/plain','buffer':json.dumps(bad).encode()},{'name':'y.txt','mimeType':'text/plain','buffer':b'hello'}]); m.wait_for_timeout(1200); ok('읽지 못함' in m.inner_text('#toast'),'깨진 파일은 받지 않음: '+m.inner_text('#toast'))
     # AI
     B.route('https://api.anthropic.com/**',ai); P(m,'#ak').fill('sk-ant-test-0000'); P(m,'[data-act=setkey]').click(); m.wait_for_timeout(300); go(m,f'#/p/{i1}/reading'); P(m,'[data-act=ai]').click(); wait(m,"document.querySelector('.page').innerText.includes('꾸준히 쓰는')")

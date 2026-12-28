@@ -7,7 +7,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
     for nm,o in {'휴대폰':dict(viewport={'width':360,'height':740},is_mobile=True,has_touch=True,device_scale_factor=2),'PC':dict(viewport={'width':1300,'height':850},device_scale_factor=2)}.items():
         F.clear(); x=b.new_context(**o); x.route('https://www.googleapis.com/**',drive); x.route('https://accounts.google.com/gsi/client',lambda r:r.fulfill(status=200,content_type='text/javascript',body=GIS))
-        g=x.new_page(); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('dialog',lambda d:d.accept()); P=lambda s:g.locator('.page '+s); T=lambda:P('.body').inner_text()
+        g=x.new_page(); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('dialog',lambda d:d.accept()); P=lambda s:g.locator('.page '+s); L=lambda s,w=('.page ' if nm=='휴대폰' else '.side '):g.locator(w+s); T=lambda:P('.body').inner_text()
         g.clock.install(); g.goto(U); g.wait_for_selector('.keys')
         def pin(n=1):
             for _ in range(n):
@@ -36,9 +36,9 @@ with sync_playwright() as p:
         P(f'[data-bk="{pid}"]').check(); P('[data-act=bkput]').click(); g.wait_for_timeout(500); go(f'#/p/{pid}/chart'); assert '처음 메모' in T(); go('#/tarot'); assert P('#tlist .person').count()==0 # 고른 것만 돌아옴
         go('#/restore'); P('[data-act=revive]').click(); g.wait_for_timeout(300); go('#/tarot/'+tid); assert P('#tmemo').input_value()=='잠그기 바로 앞의 글'
         # 파일에서
-        go('#/edit/'+pid); P('[data-act=delperson]').click(); g.wait_for_timeout(400); go('#/restore'); P('#bkf').set_input_files([{'name':'b.txt','mimeType':'text/plain','buffer':file.encode()}]); g.wait_for_selector('.page [data-bk]'); P(f'[data-bk="{pid}"]').check(); P('[data-act=bkput]').click(); g.wait_for_timeout(400); go('#/people'); assert P('.person').count()==1
+        go('#/edit/'+pid); P('[data-act=delperson]').click(); g.wait_for_timeout(400); go('#/restore'); P('#bkf').set_input_files([{'name':'b.txt','mimeType':'text/plain','buffer':file.encode()}]); g.wait_for_selector('.page [data-bk]'); P(f'[data-bk="{pid}"]').check(); P('[data-act=bkput]').click(); g.wait_for_timeout(400); go('#/people'); L('[data-in=q]').fill('가상'); assert L('.rowsbox .person').count()==1
         P2='틀린 암호 열 자 이상'; go('#/restore'); P('summary').first.click(); P('#bkp').fill(P2); P('#bkf').set_input_files([{'name':'b.txt','mimeType':'text/plain','buffer':file.encode()}]); g.wait_for_timeout(1500); assert '암호가 다르거나' in g.inner_text('#toast')
-        sync(); go('#/people'); assert P('.person').count()==1 # 합친 뒤에도 다시 사라지지 않음
+        sync(); go('#/people'); L('[data-in=q]').fill('가상'); assert L('.rowsbox .person').count()==1 # 합친 뒤에도 다시 사라지지 않음
         # 주역점의 질문 안내
         go('#/yi/cast'); P('#qq').fill('살기 싫다'); assert '109' in P('#same').inner_text(); P('#qq').fill('내년에 승진할 수 있을까'); assert '알 수 없음' in P('#same').inner_text(); shot('주역안내'); P('[data-act=qswap]').first.click(); assert P('#qq').input_value()=='준비하는 동안 어떤 태도가 도움이 될까' and P('[data-act=qswap]').count()==0
         # 다시 그려도 펼친 칸이 남음
@@ -47,7 +47,7 @@ with sync_playwright() as p:
         go('#/tarot/'+tid); P('[data-act=tdel]').click(); g.wait_for_timeout(300); go('#/restore'); assert P('[data-act=revive]').count()==1
         g.clock.fast_forward(31*86400*1000); g.wait_for_timeout(500)
         if g.locator('.keys').count()==0: raise SystemExit('쓰지 않을 때 잠기지 않음')
-        pin(); go('#/restore'); assert P('[data-act=revive]').count()==0; go('#/people'); assert P('.person').count()==1
+        pin(); go('#/restore'); assert P('[data-act=revive]').count()==0; go('#/people'); L('[data-in=q]').fill('가상'); assert L('.rowsbox .person').count()==1
         # 9분은 잠기지 않고, 만진 뒤로 다시 셈
         g.clock.run_for(9*60000); assert g.locator('.keys').count()==0; g.mouse.move(5,5); g.mouse.down(); g.mouse.up(); g.clock.run_for(9*60000); assert g.locator('.keys').count()==0; g.clock.run_for(75000); g.wait_for_timeout(200); assert g.locator('.keys').count()==1
         assert not er,er; print('통과',nm); x.close()
