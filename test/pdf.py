@@ -24,7 +24,7 @@ with sync_playwright() as p:
             if h: # 관상과 손금 기록이 있는 사람
                 g.evaluate("async([i,f,h])=>{const D=await import('./teststore.js');if(!await D.unlock('135790'))throw 1;const t=Date.now();await D.put('face','aa1',{who:i,at:t,shape:f,file:''});await D.put('palm','bb1',{who:i,at:t,hand:'left',shape:h,file:''});await D.save()}",[i,FACE,PALM]); g.reload(); g.wait_for_selector('.keys')
                 for n in '135790': g.click(f'.keys [data-n="{n}"]')
-                g.wait_for_selector('.ib.pdf')
+                g.wait_for_selector('.page'); g.evaluate("i=>{location.hash='#/p/'+i+'/chart'}",i); g.wait_for_selector('.ib.pdf') # 다시 열면 인물을 새로 골라야 함
             P('.ib.pdf').click(); g.wait_for_selector('.page [data-act=pdfsave],.page [data-act=pdfmake]'); g.screenshot(path=f'{OUT}/{nm}_화면.png')
             if nm=='PC': P('[data-act=pdfsave]').click(); g.wait_for_selector('.page .box',timeout=60000); d=P('.box').inner_text(); f=re.search(r'\S+\.pdf',d)[0]; raw=b64(g,"async()=>(await(await navigator.storage.getDirectory()).getFileHandle('"+f+"')).getFile()"); assert g.evaluate('window.picks')==1 # 폴더는 한 번만 고름
             else: P('[data-act=pdfmake]').click(); g.wait_for_selector('.page [data-act=pdfsend]',timeout=60000); g.screenshot(path=f'{OUT}/{nm}_보내기.png'); P('[data-act=pdfsend]').click(); g.wait_for_function('window.sent'); f=g.evaluate('window.sent.name'); raw=b64(g,'async()=>window.sent'); g.evaluate('window.sent=null')

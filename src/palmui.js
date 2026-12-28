@@ -4,8 +4,8 @@ import { make as makeShoot } from './shoot.js';
 import { small } from './faceui.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
-export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto, FACE }) {
-  const { connect, nameOf, day, moveNote, kinds } = FACE;
+export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto, getCur, setCur, FACE }) {
+  const { connect, nameOf, day, moveNote, kinds, records } = FACE;
   const shoot = makeShoot({ $, render, toast, p: 'p', tab: 'palm', name: '손을', size: { width: { ideal: 1920 }, height: { ideal: 1080 } }, load: H.load, work });
   const fresh = () => ({ view: null, R: null, hand: '', warn: false, bold: false, mark: true, pick: {}, who: '', found: null, open: new Set(), pen: '', path: null, drawn: new Set(), res: null, saved: null, busy: '' });
   let st = fresh(), photo = { id: null, bmp: null, wait: false };
@@ -15,11 +15,12 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
 
   // ---------- 사진 넣기 ----------
   function home() {
+    if ((!st.view || st.saved) && st.who !== (getCur() || '')) st = { ...fresh(), who: getCur() || '' }; // 관상과 같음
     const L = DB.list('palm').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('palm'), note('재미로 보는 풀이입니다', '손금으로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
       shoot.html('손바닥 사진 찍기'),
       '<p class="s">밝은 곳에서 손을 펴고, 손바닥이 화면을 가득 채우게 똑바로 찍음. 한 손씩 찍음. 찍으면 앱이 선을 찾아 바로 풀이함. 사진을 살피는 일은 이 기기 안에서만 함. 다만 풀이 뒤에 "사진 보관"을 누르면 구글 드라이브에 암호로 잠그지 않은 보통 사진으로 저장됨. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
-${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/palm/${r.id}"><div><b>${who(r)}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
+${records(L, st.who, r => `<a class="person" href="#/palm/${r.id}"><div><b>${who(r)}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`)}</div>${foot('face')}`;
   }
   /** 사진에서 손과 선을 찾아 바로 풀이로 보냄 */
   async function work(b) {
@@ -139,6 +140,6 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
       pdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/palm'; auto(); },
     },
     pick: (k, v) => { if (st.busy || st.saved) return; if (k === 'hand') st.hand = v; else { if (st.pick[k] === v) delete st.pick[k]; else st.pick[k] = v; settle(); } render(true); },
-    change: t => { const k = t.dataset.palm; if (k === 'who') st.who = t.value; else if (k === 'mark' || k === 'bold') { st[k] = t.checked; draw(); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
+    change: t => { const k = t.dataset.palm; if (k === 'who') { st.who = t.value; setCur(t.value); render(true); } else if (k === 'mark' || k === 'bold') { st[k] = t.checked; draw(); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
   };
 }

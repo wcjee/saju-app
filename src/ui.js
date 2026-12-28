@@ -14,6 +14,7 @@ import { make as makeTarot } from './tarotui.js';
 import { STD as TAROT, cardOf } from './tarot.js';
 import { STD as FACESTD } from './face.js';
 import { STD as PALMSTD } from './palm.js';
+import { lostTab } from './shoot.js';
 import { askBox, blocked, always } from './ask.js';
 import { findPlaces, nowName } from './places.js';
 import { findName } from './find.js';
@@ -39,7 +40,7 @@ const tag = v => `<span class="tag t${['도움', '부담', '중립'].indexOf(v)}
 const seg = (name, opts, on) => `<div class="seg ${name === 'rel' ? 'wrap four' : ['kind', 'f.rel', 'tkind', 'tff'].includes(name) || opts.length > 3 && name.startsWith('fp.') ? 'wrap' : ''}" role="group">${opts.map(([v, t]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
 const AI = '<div class="ai">AI가 작성한 참고용 풀이입니다.</div>';
 const head = (t, back, right = '', sub = '') => `<header class="head ${back ? 'sub' : ''}">${back ? `<a class="ib back" href="${back}" aria-label="뒤로">${ic('back')}</a>` : ''}<div class="t"><h1>${t}</h1>${sub ? `<small>${sub}</small>` : ''}</div>${right}</header>`;
-let cur = null; // 마지막으로 본 인물
+let cur = null; // 지금 고른 인물. 앱을 닫거나 잠그면 비움
 const foot = on => `<nav class="foot" aria-label="주 메뉴">${[['people', '인물', '#/people'], ['chart', '사주', cur ? `#/p/${cur}/chart` : '#/people'], ['yi', '주역·타로', '#/yi'], ['face', '관상·손금', '#/face'], ['data', '자료', '#/data']].map(([k, t, h]) => `<a href="${h}" ${k === on ? 'aria-current="page"' : ''}>${ic(k)}<span>${t}</span></a>`).join('')}</nav>`;
 /** "자세히": 단추와 펼치는 칸. 화면을 다시 그려도 펼친 칸은 그대로 두고, 다른 화면으로 가면 접음 */
 let moreN = 0, moreAt = ''; const moreOn = new Set();
@@ -249,9 +250,9 @@ function totalView(p, r, i) {
   return sec(`<div class="have">${[['사주', true], ['관상', !!f], ['손금', h.length > 0]].map(([k, ok]) => `<span class="${ok ? 'on' : ''}">${k} ${ok ? '넣음' : '아직 없음'}</span>`).join('')}</div>`, need.length ? `<p class="s">${need.map(k => k[1]).join('과 ')}을 보면 이 글에 저절로 더해짐. 지금은 있는 것만으로 풀이함.</p><div class="row2">${need.map(([k, w]) => `<button class="btn line" data-act="tgo" data-v="${k}" data-k="${p.id}">${w} 보기</button>`).join('')}</div>` : '', f && !FORM[f.shape.form] ? '<p class="s">관상에서 얼굴형을 고르지 않아 "마음과 얼굴이 만나는 자리"는 빠짐. 얼굴형을 골라 다시 보관하면 더해짐.</p>' : '')
     + FACE.lay(S) + GLOSS() + `<div class="ai">${TOTAL.END}</div>`;
 }
-function totalList() { // 관상·손금 메뉴의 총괄: 사람을 고름
-  const L = people();
-  return `${head('관상·손금')}<div class="body">${sec(FACE.kinds('total'), note('사주·관상·손금을 합친 풀이입니다', '재미로 보는 글이며 앞날을 알 수 없습니다. 관상이나 손금이 아직 없어도 있는 것만으로 볼 수 있습니다.'), h2('누구의 총괄 풀이를 볼까요'), L.length ? '' : '<p class="s">인물을 먼저 저장해야 함</p>')}${L.map(p => `<a class="person" href="#/p/${p.id}/total"><div><b>${esc(p.name)}</b> <span class="r">${esc(p.rel)}</span><div class="b">${['사주', FACE.last(p.id) && '관상', PALM.last(p.id).length && '손금'].filter(Boolean).join(' · ')}</div></div>${ic('next', 20)}</a>`).join('')}</div>${foot('face')}`;
+function totalList() { // 관상·손금 메뉴의 총괄: 사람을 고름. 고르기 전에는 이름을 보이지 않음
+  const L = people(), p = cur && DB.get(cur);
+  return `${head('관상·손금')}<div class="body">${sec(FACE.kinds('total'), note('사주·관상·손금을 합친 풀이입니다', '재미로 보는 글이며 앞날을 알 수 없습니다. 관상이나 손금이 아직 없어도 있는 것만으로 볼 수 있습니다.'), L.length ? `<div class="f"><label for="tw">누구의 총괄 풀이를 볼까요</label><select id="tw" data-in="tw"><option value="">고르기</option>${L.map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.rel)})</option>`).join('')}</select></div>` : '<p class="s">인물을 먼저 저장해야 함</p>')}${p ? `<a class="person" href="#/p/${p.id}/total"><div><b>${esc(p.name)}</b> <span class="r">${esc(p.rel)}</span><div class="b">${['사주', FACE.last(p.id) && '관상', PALM.last(p.id).length && '손금'].filter(Boolean).join(' · ')}</div></div>${ic('next', 20)}</a>` : ''}</div>${foot('face')}`;
 }
 let kind = {};
 function matchView(p, r, i, oid) {
@@ -457,7 +458,7 @@ async function push() {
 }
 
 // ---------- 관상·손금 ----------
-const KIT = { $, esc, head, foot, sec, h2, seg, note, ic, toast, render: k => render(k), people, stamp, auto }, FACE = makeFace(KIT), PALM = makePalm({ ...KIT, FACE });
+const KIT = { $, esc, head, foot, sec, h2, seg, note, ic, toast, render: k => render(k), people, stamp, auto, getCur: () => cur, setCur: w => { cur = w || null; } }, FACE = makeFace(KIT), PALM = makePalm({ ...KIT, FACE });
 
 // ---------- 잠금 ----------
 let pin = '', pin1 = null, lockMsg = '', isNew = false, working = false;
@@ -477,7 +478,9 @@ async function key(n) {
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; pdfDir = (await DB.kvGet('pdfdir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt = { q: '', rel: '' }; lockView(); }
+/** 고른 인물을 비우고 인물 화면에서 다시 시작함. 카메라를 쓰다 앱이 닫힌 때만 안내를 보이려고 그 메뉴에 둠 */
+function forget() { cur = null; shown = ''; const k = lostTab(), h = k ? '#/' + k : '#/people'; if (location.hash !== h) history.replaceState(null, '', h); }
+async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt = { q: '', rel: '' }; forget(); lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); TAROTUI.flush().catch(console.error); } else if (DB.S && free() && Date.now() - hid > 180000) lock(); else auto(); });
 // 켜 둔 채 10분 동안 만지지 않아도 잠금. 풀이를 쓰거나 합치거나 사진을 살피는 동안은 잠그지 않음
 const free = () => !busy && !syncing && !pdf.busy && !bk.busy && !FACE.busy() && !PALM.busy(); let used = Date.now();
@@ -498,7 +501,7 @@ function render(keep) {
     else if (c === 'basis') h = basisView(p, r, i);
     else if (c === 'pdf') h = pdfPage(p);
     else { const v = { chart: chartView, reading: readingView, total: totalView, luck: luckView, day: dayView, year: yearView, match: matchView }[c] || chartView; h = `${phead(p)}${tabs(b, c || 'chart')}<div class="body">${r.list.length > 1 && c !== 'chart' ? `<p class="xs" style="padding:12px 20px 0">${esc(r.list[i].label)} 결과로 풀이함. 원국 화면에서 바꿀 수 있음</p>` : ''}${r.list[i].chart && r.list[i].unknown && !['chart', 'match', undefined].includes(c) ? noHour() : ''}${v(p, r, i, c === 'year' ? +d : d)}</div>${foot('chart')}`; }
-  } else if (a === 'yi') { h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'tarot') h = TAROTUI.view(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView(); else if (a === 'restore') h = restoreView();
+  } else if (a === 'yi') { if (b === 'heluo' && DB.get(c)?.name) cur = c; h = b === 'heluo' ? heluoView(c) : askView(); } else if (a === 'oracle') h = oracleView(b); else if (a === 'tarot') h = TAROTUI.view(b); else if (a === 'face') h = FACE.view(b); else if (a === 'palm') h = PALM.view(b); else if (a === 'total') h = totalList(); else if (a === 'data') h = dataView(); else if (a === 'merge') h = mergeView(); else if (a === 'restore') h = restoreView();
   else { h = listView() + foot('people'); cls = 'people-page'; }
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
   const opened = here === shown ? [...document.querySelectorAll('.page details[open]>summary')].map(e => e.textContent) : []; // 다시 그려도 펼쳐 둔 칸은 그대로 둠
@@ -515,7 +518,7 @@ document.addEventListener('input', e => {
   if (k === 'q') { if (flt.q === v) return; flt.q = v; lists(); } // 이름을 누를 때 한글 조합이 끝나며 같은 값이 다시 와도 목록을 바꾸지 않음(누름이 사라지지 않게 함)
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k.startsWith('t.')) TAROTUI.input(k.slice(2), v);
-  else if (k === 'hp') location.hash = '#/yi/heluo/' + v;
+  else if (k === 'hp') { cur = v || null; location.hash = '#/yi/heluo/' + v; } else if (k === 'tw') { if (v) location.hash = `#/p/${v}/total`; }
   else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
     form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); } clearErr(); }
 });
@@ -575,4 +578,4 @@ document.addEventListener('click', async e => {
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
-(async () => { const g = G.returned(); if (g?.ok) pendingSync = true; else if (g) lockMsg = g.error; try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();
+(async () => { const g = G.returned(); if (g?.ok) pendingSync = true; else if (g) lockMsg = g.error; else forget(); try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();
