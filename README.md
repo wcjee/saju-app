@@ -2,7 +2,7 @@
 
 혼자 쓰는 사주·주역·타로·관상·손금 앱의 소스 코드임. 설치형 웹 앱(PWA)이며 서버가 없음. 입력한 자료는 기기 안에 암호화하여 저장하고 이 저장소에는 올리지 않음. 시험에 쓴 출생정보는 모두 가상임.
 
-- `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더)
+- `src/` 앱 코드, `data/` 절기·음양력·지명·주역 자료, `docs/` 배포용 파일(GitHub Pages가 읽는 폴더). 풀이의 "자세히" 설명은 `src/more.js`
 - `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
 - PDF 저장: `src/pdfdoc.js`가 풀이 화면을 보고서의 글로 바꾸고 `src/pdf.js`가 A4 PDF로 만듦. 시험은 `test/pdf.py`
 

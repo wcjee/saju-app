@@ -1,7 +1,9 @@
 // 앱에 들어 있는 풀이 문장. 판정값을 받아 문단을 만듦.
 // 본문은 누구나 아는 말로만 쓰고, 전문 용어(오행·십신·대운)는 문단마다 붙이는 근거(basis)에 적음.
 import { E, REL, god, godZ, groupOf, el, root, power, gyeok, luckTotal, against, ziRel } from './rules.js';
-const P1 = (title, text, basis) => ({ title, text, basis: basis.filter(Boolean) });
+import * as M from './more.js';
+// more: "자세히"를 눌렀을 때 나오는 설명 [[작은 제목, 글]]
+const P1 = (title, text, basis, more) => ({ title, text, basis: basis.filter(Boolean), ...(more ? { more } : {}) });
 const last = w => { const s = w.replace(/\([^)]*\)$/, ''), c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 > 0; };
 export const j = (w, a, b) => w + (last(w) ? a : b);
 const KNM = { 甲: '갑', 乙: '을', 丙: '병', 丁: '정', 戊: '무', 己: '기', 庚: '경', 辛: '신', 壬: '임', 癸: '계', 子: '자', 丑: '축', 寅: '인', 卯: '묘', 辰: '진', 巳: '사', 午: '오', 未: '미', 申: '신', 酉: '유', 戌: '술', 亥: '해' };
@@ -50,6 +52,7 @@ export function reading(P, J) {
   if (P[3]) o.push(P1('일의 마무리와 나중', `일을 마칠 때나 나이가 들수록 ${LEAVE[REL.indexOf(groupOf(godZ(d, P[3][1])))]}에 마음이 가는 편으로 봅니다.`, [`시지 ${godZ(d, P[3][1])} ${P[3][1]}`, `시간 ${god(d, P[3][0])} ${P[3][0]}`]));
   for (const r of [0, 1, 2, 3, 4]) { const lv = power(P, r); o.push({ ...P1(TNAME[r], LV[lv][r] + '.', [`${REL[r]} ${E[(el(d) + r) % 5]} ${lv}`]), topic: true }); }
   if (J.sp) o.unshift(P1('다르게 볼 수도 있는 사주', `${J.sp === '종격 후보' ? '나를 돕는 기운이 거의 없는 드문 구성입니다. 이럴 때는 가장 센 기운을 그대로 따라가는 편이 낫다고 보는 견해가 있습니다.' : '나를 돕는 기운이 아주 많은 드문 구성입니다. 이럴 때는 그 기운을 그대로 살리는 편이 낫다고 보는 견해가 있습니다.'} 그렇게 보면 아래 풀이와 반대가 될 수 있어 가능성으로만 알려 드립니다.`, [J.sp, `비겁 ${J.cnt[0]}·인성 ${J.cnt[4]}`]));
+  const D = M.reading(P, J, ties); o.forEach(x => { if (D[x.title]) x.more = D[x.title]; });
   return o;
 }
 
@@ -75,12 +78,12 @@ const HEAD = { '도움이 많은 시기': '하려던 일을 펼쳐 보기에 좋
 function flow(P, J, p, u, name) {
   const d = J.d, a = god(d, p[0]), b = godZ(d, p[1]), t = luckTotal(p, J), o = [], w = [groupOf(a), groupOf(b)], n = u === 'day' ? 1 : 0, U = UNIT[u];
   const side = v => [0, 1].filter(i => t.rows.some(r => r.v[i] === v)), pos = i => (i ? '지지' : '천간');
-  o.push(P1({ luck: '어떤 10년인가', year: '어떤 해인가', day: '어떤 날인가' }[u], `${HEAD[t.total]} ${U[0]}${u === 'luck' ? '으로' : '로'} 봅니다. 밖에서는 ${OUT[a]}, 마음속에서는 ${j(IN[b], '이', '가')} 커지기 쉽습니다.`, [`${name} ${p[0]} ${a}`, `${name} ${p[1]} ${b}`]));
-  o.push(P1('나에게 도움이 되는가', feel(t.rows), t.rows.map(r => `${r.how} ${E[r.y]}: 천간 ${r.v[0]}·지지 ${r.v[1]}`)));
+  o.push(P1({ luck: '어떤 10년인가', year: '어떤 해인가', day: '어떤 날인가' }[u], `${HEAD[t.total]} ${U[0]}${u === 'luck' ? '으로' : '로'} 봅니다. 밖에서는 ${OUT[a]}, 마음속에서는 ${j(IN[b], '이', '가')} 커지기 쉽습니다.`, [`${name} ${p[0]} ${a}`, `${name} ${p[1]} ${b}`], M.what(a, b, t.total, u)));
+  o.push(P1('나에게 도움이 되는가', feel(t.rows), t.rows.map(r => `${r.how} ${E[r.y]}: 천간 ${r.v[0]}·지지 ${r.v[1]}`), M.help(t.rows, u)));
   const h = side('도움'), bd = side('부담');
-  if (h.length) o.push(P1('해 보면 좋은 일', HELP[w[h[0]]][n] + '.', [`${pos(h[0])} ${p[h[0]]} ${h[0] ? b : a} 도움`]));
-  if (bd.length) { const k = u === 'luck' ? bd[bd.length - 1] : bd[0]; o.push(P1('조심하면 좋은 일', EASE[w[k]][n] + '.', [`${pos(k)} ${p[k]} ${k ? b : a} 부담`])); }
-  else if (u !== 'luck') o.push(P1('조심하면 좋은 일', `크게 부담되는 점은 보이지 않습니다. 그래도 ${EASE[w[0]][n]}.`, [`${name} ${p[0]} ${a}`]));
+  if (h.length) o.push(P1('해 보면 좋은 일', HELP[w[h[0]]][n] + '.', [`${pos(h[0])} ${p[h[0]]} ${h[0] ? b : a} 도움`], M.todo(h[0] ? b : a)));
+  if (bd.length) { const k = u === 'luck' ? bd[bd.length - 1] : bd[0]; o.push(P1('조심하면 좋은 일', EASE[w[k]][n] + '.', [`${pos(k)} ${p[k]} ${k ? b : a} 부담`], M.care(k ? b : a))); }
+  else if (u !== 'luck') o.push(P1('조심하면 좋은 일', `크게 부담되는 점은 보이지 않습니다. 그래도 ${EASE[w[0]][n]}.`, [`${name} ${p[0]} ${a}`], M.care(a)));
   return { a, b, t, o };
 }
 const clash = (P, p, name) => against(P, p, name).filter(x => x[0] === '충').map(x => x.join(' '));
@@ -125,13 +128,13 @@ const TIP = {
   '사업·거래': { 같음: '몫과 결정 권한을 처음부터 글로 정해 두세요', 상생: '한쪽만 계속 양보하지 않게 조건을 정해진 때마다 다시 살펴보세요', 상극: '속도와 기준이 다를 수 있으니 확인할 날짜를 미리 정해 두세요', 합: '분위기가 좋을 때일수록 계약과 조건은 글로 확인하세요. 거래의 결과는 사주로 알 수 없습니다' },
   '부부·연인': { 같음: '다툴 때 누가 먼저 말할지 순서를 정해 두면 도움이 됩니다', 상생: '받는 쪽이 고마움을 자주 말해 주세요. 주는 쪽도 쉬는 날이 필요합니다', 상극: '큰일은 함께 정하고, 작은 일은 맡을 사람을 나누어 보세요', 합: '말하지 않아도 알 거라고 여기지 말고 바라는 것을 말로 전해 보세요' } };
 export function pairText(R, kind, A = '첫째', B = '둘째') {
-  const o = [], ty = { 천간합: '합', 상생: '상생', '같은 오행': '같음', 상극: '상극' }[R.gan], sp = [`일간 ${R.a}·${R.b} ${R.gan}`, `${R.ab}·${R.ba}`], M = MATE[ty], g = [R.ab, R.ba].map(x => REL.indexOf(groupOf(x)));
-  o.push(P1('두 사람은 어떤 사이인가', M.t + '.', sp.slice(0, 1)));
-  o.push(P1('서로에게 어떤 사람인가', g[0] === 0 ? `두 사람 모두에게 상대는 ${SEE[0]}으로 봅니다.` : `${A}에게 ${j(B, '은', '는')} ${SEE[g[0]]}으로 봅니다. 반대로 ${B}에게 ${j(A, '은', '는')} ${SEE[g[1]]}으로 봅니다. 누가 위라는 뜻은 아닙니다.`, sp.slice(1)));
+  const o = [], ty = { 천간합: '합', 상생: '상생', '같은 오행': '같음', 상극: '상극' }[R.gan], sp = [`일간 ${R.a}·${R.b} ${R.gan}`, `${R.ab}·${R.ba}`], Y = MATE[ty], g = [R.ab, R.ba].map(x => REL.indexOf(groupOf(x)));
+  o.push(P1('두 사람은 어떤 사이인가', Y.t + '.', sp.slice(0, 1), M.mate(ty)));
+  o.push(P1('서로에게 어떤 사람인가', g[0] === 0 ? `두 사람 모두에게 상대는 ${SEE[0]}으로 봅니다.` : `${A}에게 ${j(B, '은', '는')} ${SEE[g[0]]}으로 봅니다. 반대로 ${B}에게 ${j(A, '은', '는')} ${SEE[g[1]]}으로 봅니다. 누가 위라는 뜻은 아닙니다.`, sp.slice(1), M.see(g, A, B)));
   o.push(P1(LIFE[kind], { 육합: '서로 맞추기 쉬운 편으로 봅니다.', 반합: '같은 목표가 있을 때 손발이 잘 맞는 편으로 봅니다.', '같은 지지': '습관이 비슷해 편안한 편으로 봅니다. 부족한 점도 비슷할 수 있으니 서로 알려 주면 좋습니다.', 충: '서로 속도가 다른 편으로 봅니다. 편한 시간과 불편한 일을 미리 말해 두면 도움이 됩니다.', 없음: '특별히 잘 맞거나 부딪치는 점은 보이지 않습니다. 지내면서 맞춰 가면 됩니다.' }[R.ji], [`일지 ${R.ji === '없음' ? '합·충 없음' : R.ji}`]));
   const best = s => { const e = s.filter(x => x.how === '억부'); return e.some(x => x.lv === '많음') ? 2 : e.some(x => x.lv === '있음') ? 1 : 0; }, x = best(R.s1), y = best(R.s2), ff = (s, n) => s.filter(q => q.how === '억부').map(q => `${n}의 억부 ${E[q.y]} ${q.k}/${q.n}`);
   o.push(P1('서로 채워 주는 점', x === 2 && y === 2 ? '서로에게 모자란 부분을 채워 주기 쉬운 사이로 봅니다.' : x === 2 || y === 2 ? `${j(x === 2 ? A : B, '이', '가')} 함께 있을 때 힘을 더 얻기 쉬운 편으로 봅니다. 고마운 마음을 자주 표현하면 좋습니다.` : x || y ? '서로에게 모자란 부분을 조금은 채워 주는 사이로 봅니다.' : '사주에서 서로 채워 주는 부분은 잘 보이지 않습니다. 도움이 안 되는 사이라는 뜻은 아닙니다. 바라는 것을 말로 전하면 됩니다.', [...ff(R.s1, A), ...ff(R.s2, B)]));
-  o.push(P1('서로 맞춰 갈 점', M.d + '.', sp));
+  o.push(P1('서로 맞춰 갈 점', Y.d + '.', sp));
   o.push(P1('이렇게 해 보세요', TIP[kind][ty] + '.', [`관계 ${kind}`, sp[0]]));
   return o;
 }
