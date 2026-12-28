@@ -1,0 +1,37 @@
+# 궁금한 운세: 나이별 자동 체크, 추가 체크와 저장, 풀이 순서를 휴대폰과 PC 크기에서 봄. 사용: want.py 주소 [사진 폴더]
+import re,sys,datetime
+from playwright.sync_api import sync_playwright
+U=sys.argv[1]; S=sys.argv[2] if len(sys.argv)>2 else None; Y=datetime.date.today().year
+HARD=re.compile('억부|조후|용신|십신|일간|월지|비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인|비겁|식상|재성|관성|인성')
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
+    for nm,o in {'휴대폰':dict(viewport={'width':360,'height':740},is_mobile=True,has_touch=True,device_scale_factor=2),'PC':dict(viewport={'width':1300,'height':850},device_scale_factor=2)}.items():
+        g=b.new_context(**o).new_page(); er=[]; g.on('pageerror',lambda e:er.append(str(e))); P=lambda s:g.locator('.page '+s)
+        on=lambda:[x.get_attribute('data-want') for x in P('[data-want]:checked').all()]
+        order=lambda:[x.get_attribute('data-w') for x in P('[data-w]').all()]
+        def shot(t):
+            assert g.evaluate("document.documentElement.scrollWidth<=innerWidth"),t
+            assert not er,er
+            if S: h=g.evaluate("document.querySelector('.page').scrollHeight"); s=g.viewport_size; g.set_viewport_size({'width':s['width'],'height':min(h,3600)}); g.screenshot(path=f'{S}/{nm}_{t}.png'); g.set_viewport_size(s)
+        g.goto(U); g.wait_for_selector('.keys')
+        for _ in range(2):
+            for n in '135790': g.click(f'.keys [data-n="{n}"]')
+        g.wait_for_selector('.page')
+        def add(name,y,h='10'):
+            g.evaluate("location.hash='#/add'"); P('#i-name').fill(name); assert P('[data-want]').count()==0 and '저절로' in P('#want').inner_text()
+            P('[data-seg="f.sex"][data-v=f]').click(); P('[data-seg="f.cal"][data-v=solar]').click()
+            for k,v in dict(y=y,m='1',d='2').items(): P('#i-'+k).fill(str(v))
+            if h: P('#i-h').fill(h); P('#i-mi').fill('5')
+            else: P('[data-chk=noTime]').check()
+            P('#i-pq').fill('강릉'); P('.places button').first.click()
+        def save(): P('[data-act=saveperson]').click(); g.wait_for_selector('.page .pillars'); i=g.evaluate("location.hash.split('/')[2]"); g.evaluate(f"location.hash='#/p/{i}/reading'"); g.wait_for_timeout(150); return i
+        YD=['love','money','work','study','health']; AD=['money','health','year','invest','child']
+        add('가상 갑',Y-30); assert on()==YD,on(); shot('입력_30세')
+        P('#i-y').fill(str(Y-50)); assert on()==AD,on() # 연도를 고치면 따라 바뀜
+        P('#i-y').fill(str(Y-30)); P('[data-want=child]').check(); P('[data-want=year]').check(); i=save(); assert order()==YD+['child','year'],order(); shot('풀이_30세')
+        bad=[x for x in P('[data-w] .para>.p,[data-w] h3').all_inner_texts() if HARD.search(x)]; assert not bad,bad
+        g.evaluate(f"location.hash='#/edit/{i}'"); g.wait_for_timeout(150); assert set(on())==set(YD+['child','year']); P('[data-want=love]').uncheck(); P('[data-chk=corrected]').check(); assert 'love' not in on(); save(); assert order()==YD[1:]+['child','year'],order() # 화면을 다시 그려도 고른 것이 남음
+        add('가상 을',Y-50); assert on()==AD; shot('입력_50세'); save(); assert order()==AD; shot('풀이_50세')
+        add('가상 병',Y-45,''); save(); assert '시각을 알아야' in P('[data-w=child]').inner_text() and P('[data-w=child] .para').count()==1
+        P('[data-w=year] a').click(); g.wait_for_timeout(150); assert '/year/' in g.url
+        assert not er,er; print('통과',nm)
