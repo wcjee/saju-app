@@ -4,6 +4,7 @@ import { on, timed } from './parts.js';
 const touch = matchMedia('(pointer:coarse)').matches, can = !!navigator.mediaDevices?.getUserMedia, KEY = 'saju-camera';
 // 휴대폰의 카메라 앱을 여는 동안 휴대폰이 이 앱을 닫으면 사진이 넘어오지 못함. 그때 까닭을 알리려고 연 때를 적어 둠
 let lost = ''; try { const [t, at] = (localStorage.getItem(KEY) || '').split(' '); if (Date.now() - at < 9e5) lost = t; localStorage.removeItem(KEY); } catch { /* 저장소를 못 쓰면 안내만 빠짐 */ }
+export const lostTab = () => lost;
 const mark = t => { try { t ? localStorage.setItem(KEY, `${t} ${Date.now()}`) : localStorage.removeItem(KEY); } catch { /* 위와 같음 */ } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) mark(''); });
 const WHY = { NotAllowedError: '카메라를 쓸 수 있게 허용(Allow)해야 함. 묻는 창이 다시 뜨지 않으면 브라우저나 휴대폰 설정의 권한에서 카메라를 허용으로 바꿔야 함', NotReadableError: '다른 프로그램이 카메라를 쓰고 있어 열지 못함. 그 프로그램을 닫고 다시 해야 함', NotFoundError: '이 기기에서 카메라를 찾지 못함' };

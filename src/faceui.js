@@ -9,7 +9,7 @@ export function small(b, n) {
   const k = Math.min(1, n / Math.max(b.width, b.height)), cv = document.createElement('canvas'); cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
   cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height); b.close?.(); return cv;
 }
-export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto }) {
+export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render, people, stamp, auto, getCur, setCur }) {
   const fresh = () => ({ cv: null, pts: null, view: null, hair: null, hide: false, pick: {}, who: '', res: null, saved: null, warn: '', busy: '' });
   let st = fresh(), photo = { id: null, bmp: null, wait: false, dir: null };
   const clear = () => { shoot.clear(); st = fresh(); photo = { id: null, bmp: null, wait: false, dir: null }; };
@@ -22,13 +22,20 @@ export function make({ $, esc, head, foot, sec, h2, seg, note, ic, toast, render
   /** 관상, 손금, 총괄 풀이를 오가는 단추 */
   const kinds = on => `<nav class="tabs kinds" aria-label="종류">${[['face', '관상'], ['palm', '손금'], ['total', '총괄']].map(([k, t]) => `<a href="#/${k}" ${k === on ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 
+  /** 보관한 기록은 고른 사람의 것만 보여 줌. 주인이 없는 기록은 접어 둠 */
+  function records(L, who, row) {
+    if (!L.length) return ''; const mine = L.filter(r => who && r.who === who), lone = L.filter(r => !r.who || !DB.get(r.who));
+    return '<div class="gap"></div>' + sec(h2('보관한 기록', who ? mine.length + '건' : ''), !who ? '<p class="s">위에서 인물을 고르면 그 사람의 기록이 나옴</p>' : mine.length ? '' : '<p class="s">이 사람의 기록은 아직 없음</p>') + mine.map(row).join('') + (lone.length ? `<details class="sec"><summary>인물을 정하지 않은 기록 ${lone.length}건</summary><div>${lone.map(row).join('')}</div></details>` : '');
+  }
+
   // ---------- 사진 넣기 ----------
   function home() {
+    if ((!st.view || st.saved) && st.who !== (getCur() || '')) st = { ...fresh(), who: getCur() || '' }; // 다른 화면에서 고른 사람을 따름. 풀이하던 사진이 있으면 그대로 둠
     const L = DB.list('face').sort((a, b) => b.at - a.at);
     return `${head('관상·손금')}<div class="body">${sec(kinds('face'), note('재미로 보는 풀이입니다', '얼굴로 성격, 능력, 건강, 앞날을 알 수 없습니다. 채용이나 거래처럼 사람을 판단하는 일에는 쓰지 않습니다.'), whoSel(),
       shoot.html('사진 찍기'),
       '<p class="s">안경을 벗고 앞머리를 올린 뒤, 입을 다물고 정면을 보고 찍음. 사진을 살피는 일은 이 기기 안에서만 함. 다만 풀이 뒤에 "사진 보관"을 누르면 구글 드라이브에 암호로 잠그지 않은 보통 사진으로 저장됨. 다른 사람의 사진은 본인의 허락을 받고 써야 함.</p>')}
-${L.length ? '<div class="gap"></div>' + sec(h2('보관한 기록', L.length + '건')) + L.map(r => `<a class="person" href="#/face/${r.id}"><div><b>${esc(nameOf(r.who))}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`).join('') : ''}</div>${foot('face')}`;
+${records(L, st.who, r => `<a class="person" href="#/face/${r.id}"><div><b>${esc(nameOf(r.who))}</b><div class="b">${day(r.at)}</div></div>${ic('next', 20)}</a>`)}</div>${foot('face')}`;
   }
   /** 사진에서 얼굴을 찾아 모양을 고르는 화면으로 보냄 */
   async function work(b) {
@@ -127,7 +134,7 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
     try { if (L.some(r => r.file)) await connect(); for (const r of L) { if (r.file) await G.trashPhoto(r.file); await DB.remove(r.id); } } catch (e) { toast('사진은 지우지 못함: ' + e.message + '. 관상·손금 메뉴의 기록에서 지울 수 있음'); }
   }
   return {
-    connect, lay, toTotal, setWho: w => { st.who = w; }, last: w => st.res && st.who === w ? { shape: st.res.shape, at: Date.now() } : DB.list('face').filter(r => r.who === w).sort((a, b) => b.at - a.at)[0], nameOf, day, moveNote, kinds, clear, draw, personGone, busy: () => !!st.busy || shoot.busy(), leave: shoot.leave,
+    connect, lay, toTotal, setWho: w => { st.who = w; }, last: w => st.res && st.who === w ? { shape: st.res.shape, at: Date.now() } : DB.list('face').filter(r => r.who === w).sort((a, b) => b.at - a.at)[0], nameOf, day, moveNote, kinds, records, clear, draw, personGone, busy: () => !!st.busy || shoot.busy(), leave: shoot.leave,
     view: b => !b ? home() : b === 'new' ? edit() : b === 'read' ? result() : saved(b),
     act: {
       ...shoot.act,
@@ -136,6 +143,6 @@ ${sec(h2('보관'), st.saved ? `<div class="box">${st.saved.id ? '드라이브�
       fdel: async () => { const id = photo.id, r = DB.get(id); if (!confirm(r.file ? '사진과 기록을 삭제할까요? 사진은 드라이브 휴지통으로 옮김' : '기록을 삭제할까요?')) return; if (r.file) { await connect(); await G.trashPhoto(r.file); } await DB.remove(id); location.hash = '#/face'; auto(); },
     },
     pick: (k, v, b) => { st.pick[k] = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
-    change: t => { const k = t.dataset.face; if (k === 'who') st.who = t.value; else if (k === 'hide') { st.hide = t.checked; render(true); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
+    change: t => { const k = t.dataset.face; if (k === 'who') { st.who = t.value; setCur(t.value); render(true); } else if (k === 'hide') { st.hide = t.checked; render(true); } else if (k === 'file' && t.files[0]) { const f = t.files[0]; t.value = ''; shoot.take(f); } },
   };
 }
