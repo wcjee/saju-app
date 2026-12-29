@@ -5,6 +5,7 @@ import * as TOTAL from './total.js';
 import * as MORE from './more.js';
 import * as W from './want.js';
 import * as F from './fortune.js';
+import { halves, BOOK as HALF } from './halves.js';
 import { FORM } from './facetext.js';
 import * as DB from './store.js';
 import * as G from './drive.js';
@@ -189,6 +190,13 @@ function chartView(p, r, i) {
     const O = []; for (const m of ['none', 'half', 'lon', 'sun']) for (const z of ['mid', 'zi']) { const q = c.methods[m][z]; if (!(z === k && V.includes(m)) && (p.place || m === 'none' || m === 'half') && (q.day !== P[2] || q.hour !== P[3])) O.push(`${MODE[m]}, ${dayCut(m, z === 'zi')} 일주 변경: ${C.kor(q.day)} ${C.kor(q.hour)}`); }
     sun = sec(h2('태양시 보정 전과 후'), '<p class="s">시계 시각과 태어난 곳의 실제 해 위치는 조금 다름. 23:30은 그 차이를 30분으로 어림한 기준임.</p>', c.clock?.dst ? '<p class="s">서머타임 1시간을 먼저 뺀 시각임</p>' : '', p.place ? '' : note('출생지를 몰라 태양시로 보정하지 않음', '출생지를 넣으면 시주가 달라질 수 있음'), `<div class="cmp">${V.map(card).join('')}</div>`, ch.length ? note(`기준에 따라 ${ch.join('와 ')}가 바뀜`, `풀이는 대표값 ${hj(P[2])} ${hj(P[3])}로 함`) : '<p class="s">어느 기준이나 일주와 시주가 같음</p>', O.length ? `<details><summary>다른 방식의 결과</summary><div>${O.map(t => `<p class="s">${t}</p>`).join('')}</div></details>` : '');
   }
+  if (c.methods) { // 삼명통회의 초·정. 참고로만 보임
+    const k = c.zi ? 'zi' : 'mid', q = c.methods[c.mode][k], half = c.mode === 'half' && !p.time.corrected, H = halves(q, P[2][0], half ? 30 : 0), w = v => `${C.kor(v.hour)[1]}시 ${v.in < 60 ? '앞' : '뒤'} 절반`, S = c.mode === 'lon' ? 'lon' : 'sun';
+    const V = p.time.corrected ? [] : [p.place && [S, S === 'lon' ? '경도만 보정' : '태양시'], ['none', '23:00'], ['half', '23:30']].filter(Boolean).map(([m, t]) => [t, w(c.methods[m][k])]), clock = p.time.corrected || c.mode === 'sun' || c.mode === 'lon' ? '보정한 시각으로' : half && c.clock.std === 510 ? '동경 135도 시각으로' : c.clock.dst ? '서머타임을 뺀 시계로' : '시계로';
+    sun += sec(h2('태어난 시의 앞·뒤 절반', '참고'), `<p class="p"><b>${H.name}의 ${H.first ? '앞' : '뒤'} 절반</b>에 태어났습니다. ${clock} ${H.range} 사이입니다.</p>`, V.length && new Set(V.map(v => v[1])).size > 1 ? `<p class="s">기준에 따라 달라짐: ${V.map(v => v.join(' ')).join(', ')}</p>` : '',
+      '<h3>옛 책에 있는 내용</h3>', `<p class="p">${HALF}</p>`, chips(['삼명통회 권2 논시각']), '<h3>두 기운의 차이</h3>', `<p class="p">${H.diff}</p><p class="p">${H.you}</p><p class="p">${esc(H.self)}</p>`, chips(H.basis),
+      `<p class="s">두 기운의 차이는 오행과 하루의 때를 바탕으로 이 앱이 새로 쓴 해석이며 옛 책의 문장이 아님. 사주 글자와 다른 풀이는 이것으로 바뀌지 않음.${H.zi ? ` 자시의 앞 절반은 야자시, 뒤 절반은 조자시라고도 부름. ${c.zi ? `지금은 ${dayCut(half ? 'half' : 'none', true)}에 일주가 바뀌는 기준이라 앞·뒤 절반의 일주가 같음.` : `일주는 앞 절반이면 전날, 뒤 절반이면 다음 날의 것을 씀.`}` : ''}</p>`);
+  }
   const u = x.unknown, L = c.luck;
   return picker(p, r, i) + sec(u ? note('출생시간이 포함되지 않음', '태어난 날까지의 여섯 글자(연·월·일주)로만 풀이함. 시간을 알면 풀이가 달라질 수 있음') : '', '<p class="s">태어난 해·달·날·시각을 두 글자씩 적은 것이 사주임. 태어난 날의 윗글자(일간)가 나를 뜻함.</p>', pillars(P), '<p class="xs">지지 아래 십신은 지장간 본기 기준</p>') + sun
     + `<div style="padding:0 20px"><a class="link" href="#/p/${p.id}/basis"><span>계산 근거 모두 보기</span>${ic('next', 22)}</a></div>`
@@ -314,7 +322,7 @@ async function sendPdf() {
 const packJ = P => { const J = R.judge(P), t = T.reading(P, J); return { 간지: { 연주: P[0], 월주: P[1], 일주: P[2], 시주: P[3] || '모름' }, 십신: P.map((p, i) => p && { 자리: ['연', '월', '일', '시'][i], 천간: i === 2 ? '일간' : R.god(J.d, p[0]), 지지: R.godZ(J.d, p[1]), 지장간: [...R.H[p[1]]].map(g => g + ' ' + R.god(J.d, g)) }).filter(Boolean), 강약: J.grade, 억부용신: J.eok.map((e, i) => `${E[e]}(${R.REL[J.ek[i]]})`), 조후용신: J.jo.map(e => E[e]), 억부와조후: J.cmp || '조후 미정', 격국: R.gyeok(P).map(g => ({ 이름: g.name, 다루는법: g.way, 상신후보: g.sang.map(s => `${s.rel}(${E[s.e]})`) })), 특수: J.sp || '없음', 합충: R.inner(P).list.map(x => x.join(' ')), 십신별힘: t.filter(x => x.topic).map(x => x.basis[0]) }; };
 const packL = (P, z, n) => { const J = R.judge(P); return { 간지: z, 십신: [R.god(J.d, z[0]), R.godZ(J.d, z[1])], 판정: R.luckTotal(z, J).rows.map(r => `${r.how} ${E[r.y]}: 천간 ${r.v[0]}, 지지 ${r.v[1]}`), 종합: R.luckTotal(z, J).total, 원국과작용: R.against(P, z, n).map(x => x.join(' ')) }; };
 const aiId = (p, k, x, a) => ['ai', p.id, k, x.key, a || ''].join(':');
-const sigOf = (...P) => JSON.stringify([P, C.STANDARD]);
+const sigOf = (...P) => JSON.stringify([P, '2612221646']); // 간지를 정하는 규칙이 그대로라 기준서 판이 바뀌어도 받아 둔 AI 풀이를 계속 보임
 let busy = null;
 function aiBox(p, k, x, a, B) {
   const s = DB.get(aiId(p, k, x, a)), sig = sigOf(x.chart.pillars, B?.chart.pillars), ok = s && s.sig === sig; aiBox.last = { p, k, x, a, B };
