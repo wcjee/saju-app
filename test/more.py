@@ -45,7 +45,7 @@ with sync_playwright() as p:
         go(f'#/p/{pid}/reading'); P('summary').first.click(); g.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))"); assert P('details[open]').count()==1
         # 30일이 지난 지운 기록은 비움
         go('#/tarot/'+tid); P('[data-act=tdel]').click(); g.wait_for_timeout(300); go('#/restore'); assert P('[data-act=revive]').count()==1
-        g.clock.fast_forward(31*86400*1000); g.wait_for_timeout(500)
+        [g.clock.fast_forward(16*86400*1000) for _ in range(2)]; g.wait_for_timeout(500)
         if g.locator('.keys').count()==0: raise SystemExit('쓰지 않을 때 잠기지 않음')
         pin(); go('#/restore'); assert P('[data-act=revive]').count()==0; go('#/people'); L('[data-in=q]').fill('가상'); assert L('.rowsbox .person').count()==1
         # 9분은 잠기지 않고, 만진 뒤로 다시 셈

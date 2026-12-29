@@ -5,7 +5,7 @@ await esbuild.build({ entryPoints: { app: 'src/ui.js' }, bundle: true, splitting
 for (const f of ['index.html', 'style.css']) fs.copyFileSync('src/' + f, out + '/' + f);
 fs.cpSync('public', out, { recursive: true });
 // 관상의 얼굴 찾기 부품: 커서 설치 목록(files)에 넣지 않고 처음 쓸 때 받음
-const MP = 'node_modules/@mediapipe/tasks-vision/'; fs.mkdirSync(out + '/face'); for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) fs.copyFileSync(MP + 'wasm/' + f, out + '/face/' + f); fs.copyFileSync('LICENSE-mediapipe.txt', out + '/face/LICENSE.txt');
+const MP = 'node_modules/@mediapipe/tasks-vision/'; fs.mkdirSync(out + '/face'); for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) fs.copyFileSync(MP + 'wasm/' + f, out + '/face/' + f); fs.copyFileSync('LICENSE-mediapipe.txt', out + '/face/LICENSE.txt'); fs.copyFileSync('LICENSE-hanja.txt', out + '/face/LICENSE-hanja.txt');
 fs.writeFileSync(out + '/.nojekyll', ''); fs.writeFileSync(out + '/robots.txt', 'User-agent: *\nDisallow: /\n');
 fs.writeFileSync(out + '/manifest.webmanifest', JSON.stringify({ name: '사주풀이', short_name: '사주풀이', lang: 'ko', start_url: './', scope: './', id: './', display: 'standalone', orientation: 'any', background_color: '#ffffff', theme_color: '#ffffff', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }));
 const files = fs.readdirSync(out).filter(f => !['.nojekyll', 'robots.txt', 'face', 'tarot', 'pdf'].includes(f)).sort(), h = crypto.createHash('sha256'); for (const f of files) h.update(f).update(fs.readFileSync(out + '/' + f));
