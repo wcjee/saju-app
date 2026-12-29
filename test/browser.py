@@ -57,7 +57,7 @@ with sync_playwright() as p:
     print('AI 요청 키',list(sent[0]))
     m.reload(); m.wait_for_selector('.keys'); pin(m,'246802'); m.wait_for_selector('.page'); go(m,f'#/p/{i1}/reading'); ok('꾸준히 쓰는' in m.locator('.page').inner_text(),'AI 풀이가 저장됨')
     # 거절하는 질문, 비밀번호 변경
-    go(m,'#/yi/cast'); P(m,'#qq').fill('이번 투자 수익이 날까'); P(m,'[data-v=app]').click(); [P(m,'[data-act=toss]').click() for _ in range(6)]; P(m,'[data-act=oracle]').click(); m.wait_for_timeout(200); ok('판단하지 않는' in m.inner_text('#toast'),'금지 질문을 받지 않음')
+    go(m,'#/yi/cast'); P(m,'#qq').fill('이번 투자 수익이 날까'); ok('괘를 보지 않음' in P(m,'#cast').inner_text() and P(m,'#cast .coins,[data-act=toss],[data-act=oracle]').count()==0,'금지 질문을 받지 않음')
     go(m,'#/data'); P(m,'summary').first.click(); P(m,'#p0').fill('246802'); P(m,'#p1').fill('112233'); P(m,'[data-act=chpin]').click(); m.wait_for_timeout(2500); m.reload(); m.wait_for_selector('.keys'); pin(m,'112233'); m.wait_for_selector('.page',timeout=8000); ok(True,'비밀번호 변경')
     m.reload(); m.wait_for_selector('.keys')
     for _ in range(5): pin(m,'000000'); wait(m,"!document.querySelector('#lockt').innerText.includes('여는')"); 
