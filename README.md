@@ -6,6 +6,7 @@
 - `npm install && npm run build`로 `docs/`를 만듦. `npm test`로 계산을 확인함
 - 인물 화면의 이름 찾기는 `src/find.js`. 시험은 `test/find.mjs`, `test/find.py`
 - 한글을 조합하는 중에 단추를 눌러도 누름이 사라지지 않게 하는 부분은 `src/ui.js`의 `composing`. 시험은 `test/save.cjs`
+- 주역점의 동전 던지기에서 다음에 누를 단추가 늘 보이는지는 `test/cast.py`로 봄
 - PDF 저장: `src/pdfdoc.js`가 풀이 화면을 보고서의 글로 바꾸고 `src/pdf.js`가 A4 PDF로 만듦. 시험은 `test/pdf.py`
 - 한자의 음: `src/eum.js`가 화면과 PDF의 한자 위에 한글 음을 작은 글씨로 붙임. 이미 음이 적힌 곳은 뺌. 음 표 `src/eumdata.js`는 `tools/eum.py`로 만듦. 시험은 `test/eum.mjs`, `test/eum.py`
 

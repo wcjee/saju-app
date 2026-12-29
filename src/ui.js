@@ -16,7 +16,7 @@ import { STD as TAROT, cardOf } from './tarot.js';
 import { STD as FACESTD } from './face.js';
 import { STD as PALMSTD } from './palm.js';
 import { lostTab } from './shoot.js';
-import { askBox, blocked, always } from './ask.js';
+import { askBox, blocked, always, mood } from './ask.js';
 import { findPlaces, nowName } from './places.js';
 import { findName } from './find.js';
 import YI from '../data/yi.json' with { type: 'json' };
@@ -358,7 +358,11 @@ const past = new Set(), pastBtn = (k, n) => `<button class="btn soft" data-act="
 const FIELDS = ['일', '관계', '배움', '생활'];
 let ask = { q: '', field: '일', how: 'hand', v: [] };
 const YN = { 6: '6 노음', 7: '7 소양', 8: '8 소음', 9: '9 노양' };
-const castBox = () => `${h2('동전 던지기', ask.v.length < 6 ? `6번 중 ${ask.v.length + 1}번째` : '모두 던짐')}${seg('how', [['hand', '직접 던져 입력'], ['app', '앱이 던짐']], ask.how)}<div style="display:flex;flex-direction:column;gap:9px">${[5, 4, 3, 2, 1, 0].map(i => { const v = ask.v[i]; return `<div class="cast"><span>${i + 1}번째</span><div class="${v ? (v % 2 ? 'y' : 'n') : 'o'}"></div><span>${v ? YN[v] : ''}</span></div>`; }).join('')}</div>${ask.v.length < 6 ? (ask.how === 'hand' ? `<b style="font-size:15px">동전 세 개 중 앞면이 몇 개 나왔는가</b><div class="coins">${[0, 1, 2, 3].map(n => `<button data-act="coin" data-n="${n}"><b>${n}개</b>합 ${6 + n}</button>`).join('')}</div>` : `<button class="btn" data-act="toss">동전 세 개 던지기</button>`) : `<button class="btn" data-act="oracle">괘 보기</button>`}${ask.v.length ? '<button class="btn soft" data-act="undo">마지막 것 지우기</button>' : ''}`;
+/** 이 질문으로 괘를 볼 수 없는 까닭: none 질문이 없음, danger 힘든 말, stop 보지 않는 질문. 던지기 단추 자리에 까닭을 남겨 두어 멈춘 것처럼 보이지 않게 함 */
+const castGate = () => !ask.q.trim() ? 'none' : mood(ask.q) === 'danger' ? 'danger' : blocked(ask.q.trim()) ? 'stop' : '';
+const gateBox = g => `${g === 'none' ? note('질문을 먼저 적어야 함', '위의 칸에 질문을 적으면 동전을 던질 수 있음.') : g === 'danger' ? note('지금은 괘를 보지 않음', '괘보다 사람과 이야기하는 것이 먼저입니다.') : note('이 질문으로는 괘를 보지 않음', '질문 아래의 바꾸어 물을 질문을 누르거나 질문을 고치면 이어서 할 수 있음.')}<button class="btn" data-act="askq">${g === 'none' ? '질문 적으러 가기' : '질문으로 돌아가기'}</button>`;
+const tossHelp = () => { const n = ask.v.length; return `<p class="s">${n === 6 ? '여섯 번을 모두 던짐. "괘 보기"를 누르면 풀이가 나옴' : n ? `앞으로 ${6 - n}번 더 던지면 풀이를 볼 수 있음` : '동전 세 개를 여섯 번 던져야 풀이를 볼 수 있음'}</p>`; };
+const castBox = () => `${h2('동전 던지기', ask.v.length < 6 ? `6번 중 ${ask.v.length + 1}번째` : '모두 던짐')}${seg('how', [['hand', '직접 던져 입력'], ['app', '앱이 던짐']], ask.how)}<div style="display:flex;flex-direction:column;gap:9px">${[5, 4, 3, 2, 1, 0].map(i => { const v = ask.v[i]; return `<div class="cast"><span>${i + 1}번째</span><div class="${v ? (v % 2 ? 'y' : 'n') : 'o'}"></div><span>${v ? YN[v] : ''}</span></div>`; }).join('')}</div>${castGate() ? gateBox(castGate()) : tossHelp() + (ask.v.length < 6 ? (ask.how === 'hand' ? `<b style="font-size:15px">동전 세 개 중 앞면이 몇 개 나왔는가</b><div class="coins">${[0, 1, 2, 3].map(n => `<button data-act="coin" data-n="${n}"><b>${n}개</b>합 ${6 + n}</button>`).join('')}</div>` : `<button class="btn" data-act="toss">${ask.v.length + 1}번째 던지기</button>`) : `<button class="btn" data-act="oracle">괘 보기</button>`)}${ask.v.length ? '<button class="btn soft" data-act="undo">마지막 것 지우기</button>' : ''}`;
 const same = q => { const n = s => s.replace(/[\s?.,!]/g, ''); return n(q) ? DB.list('yi').filter(r => n(r.q) === n(q)) : []; };
 const sameBox = () => { const s = same(ask.q); return askBox(ask.q, { note, esc, what: '괘', same: s.length ? note(`같은 질문의 기록 ${s.length}건`, '거듭 묻기보다 앞선 결과를 먼저 보는 것이 좋음<br>' + s.map(r => `<a href="#/oracle/${r.id}" style="text-decoration:underline">${new Date(r.at).toLocaleDateString('ko-KR')} ${HX[R.castRead(r.v).a][2]}괘</a>`).join('<br>')) : '' }); };
 function askView() {
@@ -537,7 +541,7 @@ const lists = () => document.querySelectorAll('.rowsbox').forEach(e => { e.inner
 document.addEventListener('input', e => {
   const k = e.target.dataset.in; if (!k) return; const v = e.target.value;
   if (k === 'q') { if (flt.q === v) return; flt.q = v; lists(); } // 이름을 누를 때 한글 조합이 끝나며 같은 값이 다시 와도 목록을 바꾸지 않음(누름이 사라지지 않게 함)
-  else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
+  else if (k === 'ask') { const g = castGate(); ask.q = v; upd('#same', sameBox()); if (castGate() !== g) upd('#cast', castBox()); }
   else if (k.startsWith('t.')) TAROTUI.input(k.slice(2), v);
   else if (k === 'hp') { cur = v || null; location.hash = '#/yi/heluo/' + v; } else if (k === 'mp') { if (v) location.hash = `#/p/${cur}/match/${v}`; } else if (k === 'tw') { if (v) location.hash = `#/p/${v}/total`; }
   else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
@@ -557,6 +561,8 @@ document.addEventListener('change', async e => {
   if (t.dataset.pick) { await DB.put('person', cur, { pick: t.dataset.pick }); render(true); }
   if (t.id === 'pullf' && t.files.length) { const fs = await Promise.all([...t.files].map(f => f.text())), a = []; t.value = ''; toast('합치는 중'); fs.sort((x, y) => (DB.peek(x)?.at || 0) - (DB.peek(y)?.at || 0)); for (const f of fs) a.push(await DB.importText(f)); report(a); render(true); }
 });
+/** 동전 칸을 다시 그리고, 다음에 누를 단추가 화면 밖이면 보이는 곳으로 옮김 */
+const recast = () => { upd('#cast', castBox()); const b = $('.page #cast .coins') || $('.page #cast .btn'), r = b.getBoundingClientRect(), f = $('.page .foot').getBoundingClientRect(); if (r.top < 0 || r.bottom > (f.height ? f.top : innerHeight)) b.scrollIntoView({ block: 'center' }); };
 const coin3 = () => { const u = crypto.getRandomValues(new Uint8Array(1))[0]; return 6 + (u & 1) + (u >> 1 & 1) + (u >> 2 & 1); };
 const val = s => $('.page ' + s)?.value || '';
 const ACT = {
@@ -568,10 +574,10 @@ const ACT = {
   past: d => { past[past.has(d.k) ? 'delete' : 'add'](d.k); render(true); },
   wgo: d => $(`.page [data-w="${d.k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
   luck: d => { luckSel = d.k; render(true); $('#lucktop')?.scrollIntoView({ block: 'center' }); }, ai: runAI,
-  coin: d => { ask.v.push(6 + +d.n); upd('#cast', castBox()); }, toss: () => { ask.v.push(coin3()); upd('#cast', castBox()); }, undo: () => { ask.v.pop(); upd('#cast', castBox()); },
+  coin: d => { ask.v.push(6 + +d.n); recast(); }, toss: () => { ask.v.push(coin3()); recast(); }, undo: () => { ask.v.pop(); recast(); }, askq: () => { const q = $('.page #qq'); if (castGate() === 'none') q.focus({ preventScroll: true }); q.scrollIntoView({ block: 'center' }); },
   oracle: async () => { const q = ask.q.trim(); if (!q) return toast('질문을 먼저 적어야 함'); const why = blocked(q); if (why) { toast(why); return $('.page #same').scrollIntoView({ block: 'center' }); } const id = await DB.put('yi', DB.uid(), { q, field: ask.field, v: ask.v, how: ask.how, at: Date.now(), std: '2612221615' }); ask = { q: '', field: '일', how: ask.how, v: [] }; location.hash = '#/oracle/' + id; },
   delyi: async () => { if (confirm('이 기록을 삭제할까요?')) { const id = location.hash.split('/')[2]; await dropAI(id); await DB.remove(id); location.hash = '#/yi'; } },
-  qswap: d => { if (location.hash.startsWith('#/tarot')) return TAROTUI.swap(d.q); ask.q = d.q; $('.page #qq').value = d.q; upd('#same', sameBox()); },
+  qswap: d => { if (location.hash.startsWith('#/tarot')) return TAROTUI.swap(d.q); ask.q = d.q; $('.page #qq').value = d.q; upd('#same', sameBox()); recast(); },
   revive: async d => { await DB.revive(d.id); cache.clear(); toast('되살림'); render(true); auto(); },
   bklist: async () => { if (!G.linked()) await G.connect(DB.S.sync.hint); if (!DB.S) return; bk.busy = '백업 목록을 받는 중'; render(true); try { bk.list = await G.backups(); } finally { bk.busy = ''; if (DB.S) render(true); } },
   bkopen: d => bkOpen(() => G.readBackup(d.id)), bkfile: () => $('.page #bkf').click(), bkclose: () => { bk.open = null; render(true); },
@@ -588,7 +594,7 @@ const ACT = {
 const SEG = {
   rel: v => { flt.rel = flt.rel === v ? '' : v; document.querySelectorAll('[data-seg=rel]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === flt.rel)); lists(); }, // 다시 누르면 이름을 감춤
   leap: v => { form.leap = v; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); }, kind: v => { const [, , a, , b] = location.hash.split('/'); kind[a + b] = v; delete kind[b + a]; render(true); },
-  ...TAROTUI.seg, yitab: v => { location.hash = { heluo: '#/yi/heluo', cast: '#/yi/cast', tarot: '#/tarot' }[v]; }, how: v => { ask.how = v; upd('#cast', castBox()); }, field: (v, b) => { ask.field = v; press(b); },
+  ...TAROTUI.seg, yitab: v => { location.hash = { heluo: '#/yi/heluo', cast: '#/yi/cast', tarot: '#/tarot' }[v]; }, how: v => { ask.how = v; recast(); }, field: (v, b) => { ask.field = v; press(b); },
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
 };
 const press = b => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
