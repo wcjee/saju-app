@@ -30,6 +30,6 @@ with sync_playwright() as p:
         R=lambda v:press(L(f'[data-seg=rel][data-v={v}]')); on=lambda:L('[data-seg=rel][aria-pressed=true]').all_inner_texts(); assert on()==[]
         R('전체'); assert len(names())==4; R('동호회'); assert names()==['최예시']; R('가족'); assert names()==['박예시'] and on()==['가족']; shot('5_단추'); R('기타'); assert names()==[]; R('친구'); assert names()==['김가상']; L('[data-in=q]').fill('김'); assert names()==['김가상']; R('친구'); assert len(names())==2 and on()==[]; L('[data-in=q]').fill(''); assert names()==[]
         R('동호회'); press(L('.rowsbox .person').first); g.wait_for_selector('.page .pillars'); i=g.evaluate("location.hash.split('/')[2]"); go(f'#/edit/{i}'); assert P('[data-seg="f.rel"][aria-pressed=true]').inner_text()=='동호회'; P('[data-seg="f.rel"]').first.scroll_into_view_if_needed(); shot('6_관계')
-        go(f'#/p/{i}/match'); P('.body a.person, .body a[href*="/match/"]').first.click(); g.wait_for_timeout(200); assert P('[data-seg=kind][aria-pressed=true]').inner_text()=='친구'; go('#/people') # 궁합은 친구로 시작함
+        go(f'#/p/{i}/match'); P('#mp').select_option(index=1); g.wait_for_timeout(200); assert P('[data-seg=kind][aria-pressed=true]').inner_text()=='친구'; go('#/people') # 궁합은 친구로 시작함
         R('직장'); press(L('.rowsbox .person').first); g.wait_for_selector('.page .pillars'); assert '김가온' in P('.head').inner_text(); go('#/people'); assert names()==[] and on()==[] # 단추로 찾아 열기, 돌아오면 다시 감춤
         assert g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0 and not er,er; print('통과 이름 찾기',nm)

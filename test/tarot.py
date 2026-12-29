@@ -42,7 +42,7 @@ with sync_playwright() as p:
         imgs(); apart(3); shot('세장'); t1=P('.lay').inner_text(); u=g.url
         P('.lay button').nth(2).click(); g.wait_for_timeout(900); assert -5<P('[data-t="2"]').bounding_box()['y']<400
         assert '물음에 이어 보면' in P('.body').inner_text() and '이어 가기' in P('.body').inner_text(); P('#tmemo').fill('생각보다 편안했음'); g.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))"); assert P('#tmemo').input_value()=='생각보다 편안했음'; g.wait_for_timeout(1000) # 저장 전에 화면이 다시 그려져도 글이 남음
-        g.evaluate("location.hash='#/tarot'"); g.wait_for_timeout(200); assert '되돌아본 글' in P('.person').first.inner_text()
+        g.evaluate("location.hash='#/tarot'"); g.wait_for_timeout(200); assert P('.person').count()==0; P('[data-act=past]').click(); assert '되돌아본 글' in P('.person').first.inner_text()
         P('#tq').fill(Q+'?'); assert '같은 질문의 기록 1건' in P('#tsame').inner_text(); P('#tsame a').click(); g.wait_for_timeout(200); assert P('.lay').inner_text()==t1 and P('#tmemo').input_value()=='생각보다 편안했음' # 다시 열어도 같은 카드
         for d in P('details').all(): d.evaluate('e=>e.open=true')
         P('#tmorebox [data-act=tmore]').nth(1).click(); g.wait_for_timeout(200); assert P('.deck button').count()==75; P('.deck button').nth(9).click(position={'x':8,'y':40}); P('[data-act=topen]').click(); g.wait_for_selector('.page #tmore'); g.wait_for_timeout(300); assert g.url==u and P('.lay').inner_text()==t1 and P('#tmorebox').count()==0 and '지금의 모습' in P('#tmore').inner_text(); shot('한장더')
