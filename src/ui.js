@@ -21,6 +21,7 @@ import { findPlaces, nowName } from './places.js';
 import { findName } from './find.js';
 import YI from '../data/yi.json' with { type: 'json' };
 import PLACES from '../data/places.json' with { type: 'json' };
+import * as EUM from './eum.js';
 
 const $ = (s, e = document) => e.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -525,6 +526,7 @@ function render(keep) {
   const here = location.hash, pg = $('.page', app), sb = $('.side', app), y = keep || here === shown ? [scrollY, pg?.scrollTop, sb?.scrollTop] : [0, 0, sb?.scrollTop];
   const opened = here === shown ? [...document.querySelectorAll('.page details[open]>summary')].map(e => e.textContent) : []; // 다시 그려도 펼쳐 둔 칸은 그대로 둠
   app.className = 'in'; app.innerHTML = `<aside class="side" aria-label="인물 목록">${listView()}${foot(a === 'yi' || a === 'oracle' || a === 'tarot' ? 'yi' : a === 'face' || a === 'palm' || a === 'total' ? 'face' : a === 'data' || a === 'merge' || a === 'restore' ? 'data' : a === 'p' ? 'chart' : 'people')}</aside><main class="page ${cls}">${h}</main>`;
+  EUM.dress(app); // 화면 높이가 정해진 뒤에 보던 자리로 되돌림
   if (opened.length) document.querySelectorAll('.page details>summary').forEach(e => { if (opened.includes(e.textContent)) e.parentNode.open = true; });
   shown = here; scrollTo(0, y[0] || 0); $('.page', app).scrollTop = y[1] || 0; $('.side', app).scrollTop = y[2] || 0; if (a === 'face') FACE.draw(); if (a === 'palm') PALM.draw();
 }
@@ -601,4 +603,5 @@ document.addEventListener('click', async e => {
   } catch (x) { if (x.name !== 'AbortError') { console.error(x); toast('처리하지 못함: ' + x.message); } }
 });
 document.addEventListener('keydown', e => { if (!DB.S && /^\d$/.test(e.key)) key(e.key); else if (!DB.S && e.key === 'Backspace') key('x'); });
+EUM.watch(app); // 잠금 화면과 나중에 일부만 바뀌는 곳의 한자에도 음을 붙임
 (async () => { const g = G.returned(); if (g?.ok) pendingSync = true; else if (g) lockMsg = g.error; else forget(); try { isNew = !(await DB.exists()); lockView(); } catch (e) { app.innerHTML = `<div class="empty"><b>저장소를 열지 못함</b><p>${esc(e.message)}</p><p class="s">앱을 완전히 닫았다가 다시 열어야 함. 시크릿 창에서는 쓸 수 없음</p></div>`; } if ('serviceWorker' in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { if (!DB.S && !working && !pin) location.reload(); else toast('새 판을 받음. 앱을 닫았다가 열면 적용됨'); } had = true; }); navigator.serviceWorker.register('sw.js').catch(() => {}); } })();

@@ -21,7 +21,7 @@ with sync_playwright() as p:
             if place: P('#i-pq').fill(place); P('.places button').first.click()
             else: P('[data-chk=noPlace]').check()
             P('[data-act=saveperson]').click(); g.wait_for_selector('.page .pillars'); ids.append(g.evaluate("location.hash.split('/')[2]"))
-        i,j,k,l=ids; hour=lambda:''.join(P('.pillars>div').first.locator('.tile .hj').all_inner_texts())
+        i,j,k,l=ids; hour=lambda:''.join(P('.pillars>div').first.locator('.tile .hj').evaluate_all('L=>L.map(e=>{const c=e.cloneNode(true);c.querySelectorAll("rt").forEach(x=>x.remove());return c.textContent})'))
         go(f'#/p/{i}/chart'); R={}
         assert P('.base').bounding_box()['y']<P('.tabs').bounding_box()['y']
         for v in ['none','half','sun']: use(v); R[v]=hour(); shot('원국_'+v); assert P('.cmp>div').count()==3 and P('.cmp .on').count()==1

@@ -1,4 +1,5 @@
 // PDF 만들기. 글꼴에서 쓴 글자만 뽑아 넣고, 글을 A4 보고서로 앉힘. 기기 안에서만 만들고 밖으로 보내지 않음
+import { marks, isHan } from './eum.js';
 const CACHE = 'sajupdf-1', MB = 1048576;
 const pipe = async (b, t) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(t)).arrayBuffer());
 const deflate = b => pipe(b, new CompressionStream('deflate')), te = new TextEncoder();
@@ -41,6 +42,7 @@ function font(buf) {
 // ---------- 지면 ----------
 const W = 595.28, H = 841.89, MX = 56, TOP = 58, BOT = 62, CW = W - MX * 2;
 const INK = '#15171C', SUB = '#555B66', LINE = '#D9DCE1', SOFT = '#F1F2F4', EL = ['#1B7464', '#C4302B', '#F0BE3C', '#FFFFFF', '#15171C'], EF = ['#FFFFFF', '#FFFFFF', INK, INK, '#FFFFFF'];
+const small = z => Math.max(6, z * .52); // 한자 위에 다는 음의 크기
 const rgb = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255).toFixed(3)).join(' '), n2 = x => x.toFixed(2), hex4 = n => n.toString(16).padStart(4, '0');
 class Sheet {
   constructor(r, b) { this.F = { r, b }; this.pages = []; this.add(); }
@@ -51,42 +53,43 @@ class Sheet {
   rect(x, y, w, h, c, stroke) { this.put(stroke ? `${rgb(c)} RG .8 w ${n2(x)} ${n2(H - y - h)} ${n2(w)} ${n2(h)} re S` : `${rgb(c)} rg ${n2(x)} ${n2(H - y - h)} ${n2(w)} ${n2(h)} re f`); }
   width(t, z, f = 'r') { let w = 0; for (const c of t) w += this.F[f].cw(c); return w * z / 1000; }
   /** 한 줄. y는 글자의 밑선, full을 주면 낱말 사이를 벌려 그 너비에 맞춤 */
-  line(t, x, y, z, { f = 'r', c = INK, full = 0 } = {}) {
+  line(t, x, y, z, { f = 'r', c = INK, full = 0, e = marks(t) } = {}) {
     const F = this.F[f], sp = [...t].filter(q => q === ' ').length, ex = full && sp ? (full - this.width(t, z, f)) / sp * 1000 / z : 0; let s = '<';
     for (const q of t) { s += hex4(F.gid(q)); if (q === ' ' && ex) s += `>${(-ex).toFixed(1)}<`; }
     this.put(`BT ${rgb(c)} rg /${f} ${z} Tf 1 0 0 1 ${n2(x)} ${n2(H - y)} Tm [${s}>] TJ ET`);
+    if (e.some(Boolean)) { const k = small(z); let p = x, i = 0; for (const q of t) { const w = F.cw(q) * z / 1000, r = isHan(q) && e[i++]; if (r) this.put(`BT ${rgb(c)} rg /r ${n2(k)} Tf 1 0 0 1 ${n2(p + (w - this.width(r, k)) / 2)} ${n2(H - y + z * .9 + .4)} Tm <${hex4(this.F.r.gid(r))}> Tj ET`); p += w + (q === ' ' ? ex * z / 1000 : 0); } }
   }
   center(t, x, w, y, z, o = {}) { this.line(t, x + (w - this.width(t, z, o.f)) / 2, y, z, o); }
-  /** 낱말 단위로 줄을 나눔. 각 줄은 [글, 문단의 끝인지] */
+  /** 낱말 단위로 줄을 나눔. 각 줄은 [글, 문단의 끝인지, 한자의 음] */
   wrap(t, w, z, f = 'r') {
     const out = [];
     for (const para of t.split('\n')) {
-      let cur = '';
+      let cur = ''; const from = out.length;
       for (let word of para.split(/ +/).filter(Boolean)) {
         const next = cur ? cur + ' ' + word : word; if (this.width(next, z, f) <= w) { cur = next; continue; }
         if (cur) out.push([cur, false]); while (this.width(word, z, f) > w) { let k = ''; for (const c of word) { if (this.width(k + c, z, f) > w) break; k += c; } k ||= [...word][0]; out.push([k, false]); word = word.slice(k.length); } cur = word;
       }
       if (cur) out.push([cur, true]);
+      const e = marks(para); let i = 0; for (const l of out.slice(from)) { const n = [...l[0]].filter(isHan).length; l.push(e.slice(i, i += n)); }
     }
     return out;
   }
   /** 문단. 둘째 줄부터 기호 다음 글자에 맞춤(내어쓰기), 양쪽정렬 */
   text(t, { z = 10.5, f = 'r', c = INK, mark = '', mc = c, x = MX, w = CW, lead = 1.62, after = z * 1.1, keep = 0 } = {}) {
     const h = z * lead, off = mark ? this.width(mark + ' ', z, f) : 0, L = this.wrap(t, w - off, z, f); if (!L.length) return;
-    L.forEach(([s, end], i) => { this.need((i ? h : h * Math.min(2, L.length)) + (i === L.length - 1 || !i && L.length < 3 ? keep : 0)); const y = this.y + h * .72; if (!i && mark) this.line(mark, x, y, z, { f, c: mc }); this.line(s, x + off, y, z, { f, c, full: end ? 0 : w - off }); this.y += h; this.fresh = false; });
+    L.forEach(([s, end, e], i) => { const up = e.some(Boolean) ? small(z) * .5 : 0; this.need(up + (i ? h : h * Math.min(2, L.length)) + (i === L.length - 1 || !i && L.length < 3 ? keep : 0)); this.y += up; const y = this.y + h * .72; if (!i && mark) this.line(mark, x, y, z, { f, c: mc }); this.line(s, x + off, y, z, { f, c, e, full: end ? 0 : w - off }); this.y += h; this.fresh = false; });
     this.y += after;
   }
   cells(rows, ws, { z = 9.5, head = false } = {}) {
-    const h = z * 1.5, pad = 5;
     const row = (r, hd) => {
-      const on = r.on, f = hd || on ? 'b' : 'r', L = r.map((t, i) => this.wrap(String(t), ws[i] - 8, z, i ? f : hd || on ? 'b' : 'r')), n = Math.max(1, ...L.map(l => l.length)), hh = n * h + pad * 2; if (this.need(hd ? hh + 34 : hh) && head && !hd) row(rows[0], true);
+      const on = r.on, f = hd || on ? 'b' : 'r', L = r.map((t, i) => this.wrap(String(t), ws[i] - 8, z, i ? f : hd || on ? 'b' : 'r')), n = Math.max(1, ...L.map(l => l.length)), up = L.some(l => l.some(k => k[2].some(Boolean))) ? small(z) * .6 : 0, h = z * 1.5 + up, pad = 5, hh = n * h + pad * 2; if (this.need(hd ? hh + 34 : hh) && head && !hd) row(rows[0], true);
       if (hd) this.rect(MX, this.y, CW, hh, SOFT); else if (on) this.rect(MX, this.y, CW, hh, '#FFF3CF');
-      let x = MX; L.forEach((l, i) => { l.forEach(([s], k) => this.line(s, x + 4, this.y + pad + h * (k + .74), z, { f, c: i || hd ? INK : SUB })); x += ws[i]; });
+      let x = MX; L.forEach((l, i) => { l.forEach(([s, , e], k) => this.line(s, x + 4, this.y + pad + h * k + up + z * 1.11, z, { f, e, c: i || hd ? INK : SUB })); x += ws[i]; });
       this.y += hh; this.fresh = false; this.rect(MX, this.y, CW, .6, hd ? INK : LINE);
     };
     rows.forEach((r, i) => row(r, head && !i)); this.y += 13;
   }
-  tile(ch, e, x, y, w, h, lab, z = 20) { this.rect(x, y, w, h, EL[e]); if (e === 3) this.rect(x + .4, y + .4, w - .8, h - .8, INK, true); this.center(ch, x, w, y + h * (lab ? .58 : .5) + (lab ? 0 : z * .36), z, { f: 'b', c: EF[e] }); if (lab) this.center(lab, x, w, y + h * .86, 8.5, { c: EF[e] }); }
+  tile(ch, e, x, y, w, h, lab, z = 20) { this.rect(x, y, w, h, EL[e]); if (e === 3) this.rect(x + .4, y + .4, w - .8, h - .8, INK, true); this.center(ch, x, w, lab ? y + h * .66 : y + h - z * .22, z, { f: 'b', c: EF[e] }); if (lab) this.center(lab, x, w, y + h * .9, 8.5, { c: EF[e] }); }
 }
 const DRAW = {
   title(d, b) { d.y += 6; for (const [t, z, f, c] of [[b.t, 21, 'b', INK], [b.s, 11, 'r', SUB]]) for (const [s] of d.wrap(t, CW, z, f)) { d.center(s, MX, CW, d.y + z, z, { f, c }); d.y += z * 1.6; } d.fresh = false; d.y += 4; d.rect(MX, d.y, CW, 1.4, INK); d.y += 16; },
@@ -102,13 +105,13 @@ const DRAW = {
   table(d, b) { const n = b.r[0].length, ws = b.w ? b.w.map(k => k * CW) : [CW * (n > 3 ? .16 : .26), ...Array(n - 1).fill(CW * (1 - (n > 3 ? .16 : .26)) / (n - 1))]; d.cells(b.r, ws, { head: true }); },
   bars(d, b) { d.need(b.r.length * 19); for (const [n, e, k, t] of b.r) { d.line(n, MX, d.y + 12, 10.5, { f: 'b' }); if (k) for (let i = 0; i < k; i++) { d.rect(MX + 26 + i * 25, d.y + 1, 21, 14, EL[e]); if (e === 3) d.rect(MX + 26.4 + i * 25, d.y + 1.4, 20.2, 13.2, INK, true); } else d.line(t, MX + 26, d.y + 12, 9.5, { c: SUB }); d.line(String(k), MX + CW - 12, d.y + 12, 10.5); d.y += 19; } d.fresh = false; d.y += 8; },
   pillars(d, b) {
-    const w = 74, g = 10, x0 = MX + (CW - w * 4 - g * 3) / 2; d.need(160);
-    b.c.forEach((c, i) => { const x = x0 + i * (w + g), y = d.y; d.center(c.h, x, w, y + 11, 10.5, { f: 'b' }); if (!c.c) { d.rect(x, y + 30, w, 101, SUB, true); d.center('시각 모름', x, w, y + 84, 9.5, { c: SUB }); return; } d.center(c.g[0] || '', x, w, y + 25, 9, { c: SUB }); d.tile(...c.c[0].slice(0, 2), x, y + 30, w, 49, c.c[0][2]); d.tile(...c.c[1].slice(0, 2), x, y + 82, w, 49, c.c[1][2]); d.center(c.g[1] || '', x, w, y + 143, 9, { c: SUB }); });
-    d.y += 160; d.fresh = false;
+    const w = 74, g = 10, x0 = MX + (CW - w * 4 - g * 3) / 2; d.need(180);
+    b.c.forEach((c, i) => { const x = x0 + i * (w + g), y = d.y; d.center(c.h, x, w, y + 11, 10.5, { f: 'b' }); if (!c.c) { d.rect(x, y + 30, w, 121, SUB, true); d.center('시각 모름', x, w, y + 94, 9.5, { c: SUB }); return; } d.center(c.g[0] || '', x, w, y + 25, 9, { c: SUB }); d.tile(...c.c[0].slice(0, 2), x, y + 30, w, 59, c.c[0][2]); d.tile(...c.c[1].slice(0, 2), x, y + 92, w, 59, c.c[1][2]); d.center(c.g[1] || '', x, w, y + 163, 9, { c: SUB }); });
+    d.y += 180; d.fresh = false;
   },
   banner(d, b) {
-    const w = CW - 74, L = b.l.flatMap((t, i) => d.wrap(t, w, i ? 10.5 : 14, i ? 'r' : 'b').map(([s]) => [s, i])), h = Math.max(66, L.reduce((a, [, i]) => a + (i ? 17 : 23), 0) + 14); d.need(h + 20); d.rect(MX, d.y, CW, h, SOFT);
-    b.c.forEach(([c, e], i) => d.tile(c, e, MX + 14, d.y + (h - 58) / 2 + i * 30, 28, 28, '', 17)); let y = d.y + (h - L.reduce((a, [, i]) => a + (i ? 17 : 23), 0)) / 2;
+    const w = CW - 74, L = b.l.flatMap((t, i) => d.wrap(t, w, i ? 10.5 : 14, i ? 'r' : 'b').map(([s]) => [s, i])), h = Math.max(82, L.reduce((a, [, i]) => a + (i ? 17 : 23), 0) + 14); d.need(h + 20); d.rect(MX, d.y, CW, h, SOFT);
+    b.c.forEach(([c, e], i) => d.tile(c, e, MX + 14, d.y + (h - 72) / 2 + i * 37, 28, 35, '', 18)); let y = d.y + (h - L.reduce((a, [, i]) => a + (i ? 17 : 23), 0)) / 2;
     for (const [s, i] of L) { d.line(s, MX + 60, y + (i ? 12 : 16), i ? 10.5 : 14, { f: i ? 'r' : 'b' }); y += i ? 17 : 23; } d.y += h + 14; d.fresh = false;
   },
 };
