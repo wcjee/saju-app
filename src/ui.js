@@ -590,6 +590,9 @@ const SEG = {
   zi: async v => { DB.S.set.zi = v === '1'; await DB.save(); render(true); }, mode: async v => { DB.S.set.mode = v; await DB.save(); render(true); },
 };
 const press = b => b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+// 한글을 조합하는 중에 단추를 누르면 브라우저가 글자를 확정하며 화면을 그 칸으로 끌어올려 누름이 사라짐. 칸이 초점을 잃지 않게 하여 누름이 단추에 닿게 함
+let composing = false; document.addEventListener('compositionstart', () => { composing = true; }, true); document.addEventListener('compositionend', () => { composing = false; }, true);
+document.addEventListener('mousedown', e => { if (!composing) return; if (document.activeElement?.matches('input,textarea')) { if (e.target.closest('button,a,label')) e.preventDefault(); } else composing = false; }, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-seg]'); if (!b) return;
   try {
