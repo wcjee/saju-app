@@ -2,7 +2,7 @@
 import TERMS from '../data/terms.json' with { type: 'json' };
 import LUNAR from '../data/lunar.json' with { type: 'json' };
 
-export const STANDARD = '2612221646';
+export const STANDARD = '2612291239';
 export const G = '甲乙丙丁戊己庚辛壬癸', Z = '子丑寅卯辰巳午未申酉戌亥';
 export const GK = '갑을병정무기경신임계', ZK = '자축인묘진사오미신유술해';
 export const gz = i => { i = mod(i, 60); return G[i % 10] + Z[i % 12]; };
@@ -99,11 +99,11 @@ export function eot(real) {
 // ---------- 간지 ----------
 const DAY0 = 54; // 1920-01-01의 일진 번호. 시험에서 천문연 일진과 대조함
 export const dayIdx = w => mod(Math.floor(w / DAY) + DAY0, 60);
-/** 일주·시주. zi=true이면 밤 11시에 일주가 바뀜. */
+/** 일주·시주. zi=true이면 밤 11시에 일주가 바뀜. in: 그 시가 시작된 뒤 지난 분. 60보다 작으면 앞 절반(초), 아니면 뒤 절반(정) */
 export function dayHour(w, zi) {
   const m = mod(w, DAY), late = m >= 1380, b = Math.floor((m + 60) / 120) % 12;
   const d = dayIdx(w), stemDay = d + (late ? 1 : 0); // 야자시의 시간 천간은 다음 날 일간 기준
-  return { day: gz(d + (late && zi ? 1 : 0)), hour: G[mod((stemDay % 10) % 5 * 2 + b, 10)] + Z[b] };
+  return { day: gz(d + (late && zi ? 1 : 0)), hour: G[mod((stemDay % 10) % 5 * 2 + b, 10)] + Z[b], in: Math.floor((m + 60) % 120) };
 }
 function yearMonth(j) {
   const t = JIE[j], y = t.k >= 1 ? t.y : t.y - 1, yi = mod(y - 4, 60);
