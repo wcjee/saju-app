@@ -6,6 +6,9 @@ for (const [mode, cut] of [['none', 0], ['half', 30]]) for (let m = 0; m < 1440;
 // 경계의 앞뒤 1분
 for (const [h, mi, a, b] of [[23, 0, '자', '해'], [23, 29, '자', '해'], [23, 30, '자', '자'], [0, 59, '자', '자'], [1, 0, '축', '자'], [1, 29, '축', '자'], [1, 30, '축', '축'], [11, 29, '오', '사'], [11, 30, '오', '오']])
   assert.deepEqual(['none', 'half'].map(m => C.kor(run([1990, 4, 17], h, mi, m).pillars[3])[1]), [a, b], h + ':' + mi);
+// 앞·뒤 절반: 시가 시작된 뒤 지난 분
+for (const [h, mi, a, b] of [[23, 0, 0, 90], [23, 30, 30, 0], [23, 59, 59, 29], [0, 0, 60, 30], [0, 30, 90, 60], [1, 0, 0, 90], [1, 30, 30, 0], [11, 59, 59, 29], [12, 30, 90, 60]])
+  assert.deepEqual(['none', 'half'].map(m => { const c = run([1990, 4, 17], h, mi, m); return c.methods[m].mid.in; }), [a, b], h + ':' + mi);
 // 일주: 23:30 기준은 밤 12시 30분(자정 기준) 또는 밤 11시 30분에 바뀜
 const D = (h, mi, mode, zi, d = [1990, 4, 17]) => C.kor(run(d, h, mi, mode, { zi }).pillars[2]), T0 = C.kor(C.gz(C.dayIdx(C.wall(1990, 4, 17)))), Y = C.kor(C.gz(C.dayIdx(C.wall(1990, 4, 16)))), N = C.kor(C.gz(C.dayIdx(C.wall(1990, 4, 18))));
 assert.deepEqual([D(0, 0, 'none'), D(0, 29, 'half'), D(0, 30, 'half'), D(23, 59, 'half'), D(23, 0, 'none', true), D(23, 29, 'half', true), D(23, 30, 'half', true), D(0, 10, 'half', true)], [T0, Y, T0, T0, N, T0, N, T0]);
