@@ -128,7 +128,10 @@ export function luckOf(real, j, ym, male) {
   return { fwd, gap, edge, yrs, num: Math.max(1, Math.round(yrs)), months, text: `${Math.floor(months / 12)}년 ${months % 12}개월`, start, list };
 }
 
-/** 실제 순간 하나를 계산. opt: {lon|null, male, mode:'sun'|'lon'|'none', zi, corrected} */
+/** 실제 순간 하나를 계산. opt: {lon|null, male, mode, zi, corrected}
+ * mode: 'sun' 진태양시, 'lon' 경도만, 'none' 시계 시각을 23시·1시…에 나눔, 'half' 시계 시각을 23시 30분·1시 30분…에 나눔.
+ * half는 시계와 태양시의 차이를 30분으로 어림한 것이라 태양시 보정과 함께 쓰지 않음. 동경 127도 30분 표준시를 쓰던 때(1954~1961)는
+ * 시계가 이미 30분 늦으므로 135도 시각으로 바꾼 뒤 나눔(그때의 시계로는 23시에 나누는 것과 같음) */
 export function chart(c, opt, shift = 0) {
   const j = jieIndex(c.real) + shift;
   if (j < 0) return null;
@@ -136,7 +139,8 @@ export function chart(c, opt, shift = 0) {
   const times = opt.corrected ? { none: c.solar, lon: c.solar, sun: c.solar } : { none: c.real + c.std - 540, lon: c.real + lonMin, sun: c.real + lonMin + e };
   const methods = {};
   for (const k of ['none', 'lon', 'sun']) methods[k] = { t: times[k], mid: dayHour(times[k], false), zi: dayHour(times[k], true) };
-  const mode = opt.lon == null ? 'none' : opt.mode || 'sun', use = methods[mode][opt.zi ? 'zi' : 'mid'];
+  const cut = c.real - 30; methods.half = opt.corrected ? methods.none : { t: c.real, mid: dayHour(cut, false), zi: dayHour(cut, true) };
+  const mode = opt.mode === 'half' ? 'half' : opt.lon == null ? 'none' : opt.mode || 'sun', use = methods[mode][opt.zi ? 'zi' : 'mid'];
   return {
     ...ym, pillars: [ym.year, ym.month, use.day, use.hour], methods, mode, zi: !!opt.zi, lonMin, eot: e, clock: c,
     jie: JIE[j], next: JIE[j + 1], ipchun: ym.sajuYear >= 1920 ? ipchun(ym.sajuYear) : null, luck: luckOf(c.real, j, ym, opt.male), male: opt.male,
