@@ -2,7 +2,7 @@
 import * as X from './tarot.js';
 import { askBox, blocked, badName, mood, always, kindOf, KINDS, HELPLINE } from './ask.js';
 export function make(o) {
-  const { $, esc, DB, head, foot, tabs, sec, h2, note, chips, seg, fold, rows, ic, toast, upd, aiBox, AI, dropAI } = o;
+  const { $, esc, DB, head, foot, tabs, sec, h2, note, chips, seg, fold, rows, ic, toast, upd, aiBox, AI, dropAI, past, pastBtn } = o;
   const blank = () => ({ q: '', a: '', b: '', field: '전체', spread: 'three', rv: true, deck: null, sel: [], daily: '', kind: '', more: null });
   let st = blank(), fresh = '', hold = null, find = { q: '', field: '전체', blank: false };
   const day = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
@@ -31,9 +31,9 @@ export function make(o) {
   const memoBox = v => mood(v) ? note('지금 많이 힘드신 것 같습니다', HELPLINE) : '';
   function askView() {
     const L = list(), t = L.find(r => r.daily === day(Date.now()));
-    return `${head('주역·타로')}${tabs('tarot')}<div class="body">${sec(h2('오늘의 카드', '하루 한 장'), t ? `<a class="link" href="#/tarot/${t.id}"><span>오늘은 ${esc(X.cardOf(t.cards[0]).c.name)} 카드를 뽑음</span>${ic('next', 22)}</a>` : '<button class="btn line" data-act="tdaily">오늘의 카드 고르기</button>')}<div class="gap"></div>
+    return `${head('주역·타로')}${tabs('tarot')}<div class="body">${sec(h2('오늘의 카드', '하루 한 장'), t ? `<a class="link" href="#/tarot/${t.id}"><span>오늘은 이미 카드를 뽑음. 눌러서 보기</span>${ic('next', 22)}</a>` : '<button class="btn line" data-act="tdaily">오늘의 카드 고르기</button>')}<div class="gap"></div>
 ${sec(h2('카드에 묻기'), `<div class="f"><label for="tq">한 번에 한 가지만 묻기</label><textarea id="tq" rows="3" data-in="t.q" placeholder="예: 이번 일을 어떤 마음으로 대하면 좋을까">${esc(st.q)}</textarea></div>`, `<div id="tsame">${qBox()}</div>`, always(), '<p class="s">"될까, 안 될까"보다 "어떻게 하면 좋을까"로 물으면 쓸모 있는 풀이가 나옴. 다른 사람의 속마음은 카드로 알 수 없으므로 내가 할 일을 묻는 편이 좋음.</p>', `<div class="f"><div class="l">질문 분야</div>${seg('tfield', X.FIELDS.map(x => [x, x]), st.field)}</div>`, `<div class="f"><div class="l">물음의 종류</div><div id="tkindbox">${kindBox()}</div><span class="xs">적은 글을 보고 앱이 짐작한 것임. 다르면 고침. 고른 종류에 맞추어 카드와 물음을 이어 풀이함</span></div>`, `<div class="f"><div class="l">카드를 펼치는 방법</div>${spreads()}</div>`, `<div id="ttwo">${twoBox()}</div>`, `<div class="f"><div class="l">거꾸로 나온 카드</div>${seg('trv', [['1', '뜻을 달리 봄'], ['0', '쓰지 않음']], st.rv ? '1' : '0')}<span class="xs">쓰는 사람마다 다름. 쓰지 않으면 모든 카드를 바로 놓고 봄</span></div>`, '<button class="btn" data-act="tshuffle">카드 섞고 고르기</button>', '<p class="xs">병, 수명, 투자 수익, 합격, 소송 결과는 타로로 판단하지 않음. 질문은 이 앱 안에만 암호화해 두고 AI에 보내지 않음</p>', `<p class="xs">사주는 타고난 바탕과 긴 흐름을, 타로는 지금의 마음을 돌아보는 것이라 서로 맞추어 보지 않음</p>`)}
-${L.length ? `<div class="gap"></div>${sec(h2('지난 기록', L.length + '건'), L.length > 3 ? `<div class="f"><input type="search" data-in="t.find" aria-label="기록 찾기" placeholder="질문, 카드 이름, 되돌아본 글에서 찾기" value="${esc(find.q)}"></div>${seg('tff', X.FIELDS.map(x => [x, x === '전체' ? '모든 분야' : x]), find.field)}<label class="chk"><input type="checkbox" data-tblank ${find.blank ? 'checked' : ''}><span>되돌아본 글이 없는 것만</span></label>` : '')}<div id="tlist">${rowsOf()}</div>` : ''}</div>${foot('yi')}`;
+${L.length ? `<div class="gap"></div>${sec(h2('지난 기록', L.length + '건'), pastBtn('tarot', L.length), past.has('tarot') && L.length > 3 ? `<div class="f"><input type="search" data-in="t.find" aria-label="기록 찾기" placeholder="질문, 카드 이름, 되돌아본 글에서 찾기" value="${esc(find.q)}"></div>${seg('tff', X.FIELDS.map(x => [x, x === '전체' ? '모든 분야' : x]), find.field)}<label class="chk"><input type="checkbox" data-tblank ${find.blank ? 'checked' : ''}><span>되돌아본 글이 없는 것만</span></label>` : '')}${past.has('tarot') ? `<div id="tlist">${rowsOf()}</div>` : ''}` : ''}</div>${foot('yi')}`;
   }
   // ---------- 고르기 ----------
   const need = () => st.more ? 1 : X.size(st.spread), posOf = () => st.more ? [[`${st.more.name} 자리를 더 알아볼 카드`]] : X.SPREADS[st.spread].pos;

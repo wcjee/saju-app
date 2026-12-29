@@ -271,7 +271,7 @@ function totalList() { // 관상·손금 메뉴의 총괄: 사람을 고름. 고
 }
 let kind = {};
 function matchView(p, r, i, oid) {
-  const o = oid && DB.get(oid); if (!o || o.id === p.id) { const L = people().filter(x => x.id !== p.id); return sec(h2('누구와의 사이를 볼까요'), '<p class="s">가족, 친구, 직장 동료, 거래 상대 등 저장한 사람이면 누구나 볼 수 있음</p>', L.length ? '' : '<p class="s">비교할 사람을 먼저 저장해야 함</p>') + L.map(x => { const q = calc(x); return `<a class="person" href="#/p/${p.id}/match/${x.id}"><div><b>${esc(x.name)}</b> <span class="r">${esc(x.rel)}</span></div>${mini(rev(q.list[chosen(x, q)].chart.pillars))}</a>`; }).join(''); }
+  const o = oid && DB.get(oid); if (!o || o.id === p.id) { const L = people().filter(x => x.id !== p.id); return sec(h2('누구와의 사이를 볼까요'), '<p class="s">가족, 친구, 직장 동료, 거래 상대 등 저장한 사람이면 누구나 볼 수 있음</p>', L.length ? `<div class="f"><label for="mp">상대</label><select id="mp" data-in="mp"><option value="">고르기</option>${L.map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.rel)})</option>`).join('')}</select></div>` : '<p class="s">비교할 사람을 먼저 저장해야 함</p>'); }
   const q = calc(o), A = r.list[i], B = q.list[chosen(o, q)], PA = A.chart.pillars, PB = B.chart.pillars, M = R.pairJudge(PA, PB), K = kind[p.id + o.id] || kind[o.id + p.id] || T.kindOf(p.rel, o.rel), nw = C.nowReal(), lk = x => { const l = x.chart.luck, n = C.luckAt(l, nw); return n < 0 ? '아직 시작 전' : `${two2(x.chart.pillars[2][0], l.list[n].gz)}<br>${R.luckTotal(l.list[n].gz, R.judge(x.chart.pillars)).total}`; };
   const who = (x, P) => `<div style="display:flex;flex-direction:column;gap:8px;align-items:center"><b>${esc(x.name)}</b>${mini(rev(P), 36)}</div>`, sup = (n, m, s) => rows(s.map(z => [`${esc(n)}의 ${z.how} ${E[z.y]}`, `${esc(m)}에게 ${z.lv === '없음' ? '드러나지 않음' : `${z.lv} (${z.n}개 중 ${z.k}개)`}`]));
   const el = R.el(PA[2][0]), e2 = R.el(PB[2][0]), rl = [`둘 다 ${E[el]}`, `${E[el]}가 ${E[e2]}를 생함`, `${E[el]}가 ${E[e2]}를 극함`, `${E[e2]}가 ${E[el]}를 극함`, `${E[e2]}가 ${E[el]}를 생함`][M.r].replace(/([목금])가/, '$1이').replace(/(화|토|수)를|([목금])를/, (m, a, b) => a ? a + '를' : b + '을');
@@ -352,6 +352,8 @@ const hexa = (b, mv = []) => `<div class="hexa" role="img" aria-label="${HX[b][2
 const hexcol = (b, mv, t, s = '') => `<div class="hexcol"><b>${t}</b>${hexa(b, mv)}<div>${hj(HX[b][1])}<br>${HX[b][2]}괘<br>위 ${R.TRIK[R.triOf(b.slice(3))]} · 아래 ${R.TRIK[R.triOf(b.slice(0, 3))]}${s ? '<br>' + s : ''}</div></div>`;
 const gist = (b, n) => HX[b][4][n];
 const yitabs = on => `<div style="padding:0 20px 8px">${seg('yitab', [['heluo', '하락이수'], ['cast', '주역점'], ['tarot', '타로']], on)}</div>`;
+/** 주역점·타로의 지난 기록: 단추를 눌러야 나옴. 앱을 닫거나 잠그면 다시 감춤 */
+const past = new Set(), pastBtn = (k, n) => `<button class="btn soft" data-act="past" data-k="${k}" aria-expanded="${past.has(k)}">${past.has(k) ? '지난 기록 감추기' : `지난 기록 ${n}건 보기`}</button>`;
 const FIELDS = ['일', '관계', '배움', '생활'];
 let ask = { q: '', field: '일', how: 'hand', v: [] };
 const YN = { 6: '6 노음', 7: '7 소양', 8: '8 소음', 9: '9 노양' };
@@ -360,7 +362,7 @@ const same = q => { const n = s => s.replace(/[\s?.,!]/g, ''); return n(q) ? DB.
 const sameBox = () => { const s = same(ask.q); return askBox(ask.q, { note, esc, what: '괘', same: s.length ? note(`같은 질문의 기록 ${s.length}건`, '거듭 묻기보다 앞선 결과를 먼저 보는 것이 좋음<br>' + s.map(r => `<a href="#/oracle/${r.id}" style="text-decoration:underline">${new Date(r.at).toLocaleDateString('ko-KR')} ${HX[R.castRead(r.v).a][2]}괘</a>`).join('<br>')) : '' }); };
 function askView() {
   const L = DB.list('yi').sort((a, b) => b.at - a.at);
-  return `${head('주역·타로')}${yitabs('cast')}<div class="body">${sec(`<div class="f"><label for="qq">한 번에 한 가지만 묻기</label><textarea id="qq" rows="3" data-in="ask" placeholder="예: 이번 일을 어떤 방식으로 진행하는 것이 좋은가">${esc(ask.q)}</textarea></div>`, `<div id="same">${sameBox()}</div>`, always(), `<div class="f"><div class="l">질문 분야</div>${seg('field', FIELDS.map(x => [x, x]), ask.field)}</div>`, '<p class="s">질병, 수명, 투자 수익, 합격, 소송 결과는 주역으로 판단하지 않는 내용입니다. 질문은 이 앱 안에만 저장하고 AI에는 분야와 괘만 보냄.</p>')}<div class="gap"></div><section class="sec" id="cast">${castBox()}</section>${L.length ? sec(h2('지난 기록', L.length + '건')) + L.map(r => { const c = R.castRead(r.v); return `<a class="person" href="#/oracle/${r.id}"><div><b>${esc(r.q)}</b><div class="b">${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.field} · ${HX[c.a][2]}${c.n ? ' → ' + HX[c.b][2] : ''}</div></div>${ic('next', 20)}</a>`; }).join('') : ''}</div>${foot('yi')}`;
+  return `${head('주역·타로')}${yitabs('cast')}<div class="body">${sec(`<div class="f"><label for="qq">한 번에 한 가지만 묻기</label><textarea id="qq" rows="3" data-in="ask" placeholder="예: 이번 일을 어떤 방식으로 진행하는 것이 좋은가">${esc(ask.q)}</textarea></div>`, `<div id="same">${sameBox()}</div>`, always(), `<div class="f"><div class="l">질문 분야</div>${seg('field', FIELDS.map(x => [x, x]), ask.field)}</div>`, '<p class="s">질병, 수명, 투자 수익, 합격, 소송 결과는 주역으로 판단하지 않는 내용입니다. 질문은 이 앱 안에만 저장하고 AI에는 분야와 괘만 보냄.</p>')}<div class="gap"></div><section class="sec" id="cast">${castBox()}</section>${L.length ? '<div class="gap"></div>' + sec(h2('지난 기록', L.length + '건'), pastBtn('yi', L.length)) + (!past.has('yi') ? '' : L.map(r => { const c = R.castRead(r.v); return `<a class="person" href="#/oracle/${r.id}"><div><b>${esc(r.q)}</b><div class="b">${new Date(r.at).toLocaleDateString('ko-KR')} · ${r.field} · ${HX[c.a][2]}${c.n ? ' → ' + HX[c.b][2] : ''}</div></div>${ic('next', 20)}</a>`; }).join('')) : ''}</div>${foot('yi')}`;
 }
 const RULE = ['변효가 없으면 본괘의 괘사를 읽음', '변효가 1개이면 본괘의 그 효사를 읽음', '변효가 2개이면 본괘의 두 효사를 읽고 위쪽 효를 중심으로 봄', '변효가 3개이면 두 괘의 괘사를 함께 읽음. 초효가 변하면 본괘, 아니면 지괘가 중심임', '변효가 4개이면 지괘의 변하지 않은 두 효사를 읽고 아래쪽 효를 중심으로 봄', '변효가 5개이면 지괘의 변하지 않은 효사를 읽음', '여섯 효가 모두 변하면 지괘의 괘사를 읽음. 건괘는 용구, 곤괘는 용육을 읽음'];
 const lineBox = (b, n, t, basis) => sec(h2(t), `<p class="p">${esc(gist(b, n))}.</p>`, chips(basis), `<details><summary>원문 보기</summary><div><p class="hj orig">${HX[b][3][n]}</p></div></details>`);
@@ -392,7 +394,7 @@ function heluoView(id) {
 }
 
 // ---------- 타로 ----------
-const TAROTUI = makeTarot({ $, esc, DB, head, foot, tabs: yitabs, sec, h2, note, chips, seg, fold, rows, ic, toast, upd: (s, h) => upd(s, h), press: b => press(b), aiBox, AI, dropAI: id => dropAI(id) });
+const TAROTUI = makeTarot({ $, esc, DB, head, foot, tabs: yitabs, sec, h2, note, chips, seg, fold, rows, ic, toast, upd: (s, h) => upd(s, h), press: b => press(b), aiBox, AI, dropAI: id => dropAI(id), past, pastBtn });
 
 // ---------- 자료 ----------
 const when = t => t ? new Date(t).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '아직 없음';
@@ -493,8 +495,9 @@ async function key(n) {
   working = false; navigator.storage?.persist?.(); dir = (await DB.kvGet('dir').catch(() => null)) || null; pdfDir = (await DB.kvGet('pdfdir').catch(() => null)) || null; render(); if (useG() && DB.S.sync.pass) { if (pendingSync) { pendingSync = false; gsync(); } else if (navigator.onLine) G.preload().catch(() => {}); }
   } catch (e) { console.error(e); working = false; pin1 = null; lockMsg = `열지 못함(${e.message}). 앱을 완전히 닫았다가 다시 열어야 함`; lockUpd(); }
 }
-/** 고른 인물을 비우고 인물 화면에서 다시 시작함. 카메라를 쓰다 앱이 닫힌 때만 안내를 보이려고 그 메뉴에 둠 */
-function forget() { cur = null; shown = ''; const k = lostTab(), h = k ? '#/' + k : '#/people'; if (location.hash !== h) history.replaceState(null, '', h); }
+/** 화면에 남은 것(고른 인물, 궁합의 상대와 관계, 대운, 펼친 기록)을 비우고 인물 화면에서 다시 시작함. 저장한 자료는 그대로임. 카메라를 쓰다 앱이 닫힌 때만 안내를 보이려고 그 메뉴에 둠 */
+let sid = crypto.randomUUID(); // 이번에 연 화면이라는 표시. 뒤로 가기로 잠그기 전의 화면이 나오지 않게 함
+function forget() { cur = null; kind = {}; luckSel = null; past.clear(); moreOn.clear(); shown = ''; sid = crypto.randomUUID(); history.replaceState({ s: sid }, '', '#/' + (lostTab() || 'people')); }
 async function lock() { await TAROTUI.flush().catch(console.error); bk = { list: null, open: null, busy: '' }; FACE.clear(); PALM.clear(); TAROTUI.clear(); await DB.lock(); form = null; pdf = {}; cache.clear(); ask = { q: '', field: '일', how: 'hand', v: [] }; pin = ''; isNew = false; flt = { q: '', rel: '' }; forget(); lockView(); }
 let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); TAROTUI.flush().catch(console.error); } else if (DB.S && free() && Date.now() - hid > 180000) lock(); else auto(); });
 // 켜 둔 채 10분 동안 만지지 않아도 잠금. 풀이를 쓰거나 합치거나 사진을 살피는 동안은 잠그지 않음
@@ -506,6 +509,7 @@ setInterval(() => { if (DB.S && !document.hidden && free() && Date.now() - used 
 let shown = '';
 function render(keep) {
   if (!DB.S) return lockView();
+  const at = history.state?.s; if (at !== sid) history.replaceState({ s: sid }, '', at ? '#/people' : undefined);
   const [, a, b, c, d] = (location.hash || '#/people').split('/'); let h, cls = '';
   if (a !== 'add' && a !== 'edit') form = null; if (a !== 'face' || b) FACE.leave(); if (a !== 'palm' || b) PALM.leave();
   if (a === 'add') { if (!form || form.id) form = blank(); h = formView(); }
@@ -533,7 +537,7 @@ document.addEventListener('input', e => {
   if (k === 'q') { if (flt.q === v) return; flt.q = v; lists(); } // 이름을 누를 때 한글 조합이 끝나며 같은 값이 다시 와도 목록을 바꾸지 않음(누름이 사라지지 않게 함)
   else if (k === 'ask') { ask.q = v; upd('#same', sameBox()); }
   else if (k.startsWith('t.')) TAROTUI.input(k.slice(2), v);
-  else if (k === 'hp') { cur = v || null; location.hash = '#/yi/heluo/' + v; } else if (k === 'tw') { if (v) location.hash = `#/p/${v}/total`; }
+  else if (k === 'hp') { cur = v || null; location.hash = '#/yi/heluo/' + v; } else if (k === 'mp') { if (v) location.hash = `#/p/${cur}/match/${v}`; } else if (k === 'tw') { if (v) location.hash = `#/p/${v}/total`; }
   else if (k.startsWith('f.')) { const f = k.slice(2); if (form[f] === v) return; // 한글 조합이 끝날 때 같은 값으로 다시 오는 신호는 무시함(목록이 바뀌어 누름이 사라지는 것을 막음)
     form[f] = v; if (f === 'pq') { form.place = null; upd('#fplace', placeBox()); } if ('ymd'.includes(f)) { if (!needLeap()) form.leap = ''; upd('#leap', leapBox()); upd('#fdate', formDate()); upd('#want', wantBox()); } clearErr(); }
 });
@@ -559,6 +563,7 @@ const ACT = {
   place: d => { setPlace(+d.i); render(true); },
   saveperson: savePerson, delperson: async () => { if (confirm(`${form.name}의 자료를 삭제할까요?`)) { const id = form.id; form = null; if (cur === id) cur = null; await FACE.personGone(id); await dropAI(id); await DB.remove(id); location.hash = '#/people'; } },
   more: d => { const e = document.getElementById(d.id), on = e.hidden, b = $(`[data-id="${d.id}"]`); moreIs(''); moreOn[on ? 'add' : 'delete'](d.k); e.hidden = !on; b.setAttribute('aria-expanded', on); b.textContent = on ? '접기' : '자세히'; },
+  past: d => { past[past.has(d.k) ? 'delete' : 'add'](d.k); render(true); },
   wgo: d => $(`.page [data-w="${d.k}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
   luck: d => { luckSel = d.k; render(true); $('#lucktop')?.scrollIntoView({ block: 'center' }); }, ai: runAI,
   coin: d => { ask.v.push(6 + +d.n); upd('#cast', castBox()); }, toss: () => { ask.v.push(coin3()); upd('#cast', castBox()); }, undo: () => { ask.v.pop(); upd('#cast', castBox()); },
